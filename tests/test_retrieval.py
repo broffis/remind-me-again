@@ -29,7 +29,8 @@ class RetrievalTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.home = Path(temporary.name).resolve()
         self.cwd = self.home / "project"
-        (self.cwd / ".git").mkdir(parents=True)
+        self.cwd.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(self.cwd)], check=True)
         patcher = patch.object(Path, "home", return_value=self.home)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -143,6 +144,7 @@ class RetrievalTests(unittest.TestCase):
         self.raw("Private project progress.")
         other = self.home / "other"
         other.mkdir()
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
         content = retrieval.retrieve(other)
         self.assertIn("No saved session history", content)
         self.assertNotIn("Private project progress.", content)

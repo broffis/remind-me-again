@@ -21,6 +21,7 @@ PAYLOAD = [
     "scripts/rollup.py",
     "scripts/save_summary.py",
     "scripts/storage.py",
+    "scripts/migrate_storage.py",
     "scripts/checkpoint_mcp.py",
     "scripts/setup_mcp.py",
 ]
@@ -43,7 +44,9 @@ def check_managed_install(destination):
         or manifest.get("installer") != SKILL_NAME
         or manifest.get("version") != 1
         or not isinstance(manifest.get("files"), dict)
-        or set(manifest["files"]) != set(PAYLOAD)
+        or set(manifest["files"]) not in (
+            set(PAYLOAD), set(PAYLOAD) - {"scripts/migrate_storage.py"},
+        )
     ):
         raise ValueError("Existing skill has an invalid managed-install manifest.")
     expected = set(manifest["files"]) | {MANIFEST}

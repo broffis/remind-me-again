@@ -12,7 +12,8 @@ import tempfile
 from uuid import UUID
 
 from storage import (
-    BLOCK_SEPARATOR, block_session_id, project_directory, split_blocks, validate_date,
+    BLOCK_SEPARATOR, block_session_id, prepare_storage, project_directory, split_blocks,
+    validate_date,
 )
 
 
@@ -30,6 +31,7 @@ def save_summary(cwd, session_id, session_date, summary, checkpoint_id=None):
         raise ValueError("Checkpoint ID must be a SHA-256 hex digest.")
 
     working_directory, project = project_directory(cwd)
+    prepare_storage(cwd)
     raw_directory = project / "raw summaries"
     rollup_directory = project / "rollup"
     raw_directory.mkdir(parents=True, exist_ok=True)

@@ -3,14 +3,17 @@
 The `remind-me-again` skill saves and retrieves session summaries locally:
 
 ```text
-~/.copilot/session-info/personal/recipe-app/
+<repository>/.remind-me-again/
   raw summaries/
     2026-10-23.md
   rollup/
     2026-10-23.md
 ```
 
-Project paths are relative to your home directory.
+The default is shared by the repository and its subdirectories and is Git-ignored.
+You can choose an absolute storage directory per repository. Outside Git, set
+`REMIND_ME_AGAIN_STORAGE` to an absolute directory. See
+[storage configuration and migration](docs/installation.md#summary-storage).
 
 - **Raw summaries**: each session has one block (with its UUID and
   `copilot --resume=<sessionId>`) in the session start date's file. Saving again

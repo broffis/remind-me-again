@@ -26,6 +26,7 @@ class RollupTests(unittest.TestCase):
         self.home = Path(self.temp.name).resolve()
         self.cwd = self.home / "personal" / "recipe-app"
         self.cwd.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(self.cwd)], check=True)
         patcher = patch.object(Path, "home", return_value=self.home)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -187,7 +188,7 @@ class RollupTests(unittest.TestCase):
         plan = self.prepare()
         with self.assertRaisesRegex(ValueError, "empty"):
             rollup.save(plan, " \n")
-        path = self.home / ".copilot/session-info/personal/recipe-app/rollup/2026-10-23.md"
+        path = self.cwd / ".remind-me-again/rollup/2026-10-23.md"
         path.write_text("An older handwritten rollup.")
         with self.assertRaisesRegex(ValueError, "metadata"):
             self.prepare()

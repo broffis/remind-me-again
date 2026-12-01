@@ -82,7 +82,8 @@ for verification, versioning, administrator setup, publishing, and recovery.
 ## Requirements and checks
 
 - Python 3.9+ on macOS or Linux; no external dependencies.
-- Working directories must be below the user's home directory.
+- Git repositories use shared repository-local storage by default. Outside Git,
+  `REMIND_ME_AGAIN_STORAGE` must name an absolute storage directory.
 - Saves take a per-project lock and replace the daily file atomically.
   Rollups are replaced atomically under a separate lock and reject stale plans.
 - Helpers use only local files and make no network or model calls. Autosave asks

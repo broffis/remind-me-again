@@ -26,7 +26,8 @@ class AutosaveTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.home = Path(temporary.name).resolve()
         self.repo = self.home / "personal" / "example"
-        (self.repo / ".git").mkdir(parents=True)
+        self.repo.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
         self.cwd = self.repo / "nested"
         self.cwd.mkdir()
         patcher = patch.object(Path, "home", return_value=self.home)

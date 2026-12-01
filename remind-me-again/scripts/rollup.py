@@ -13,7 +13,8 @@ import tempfile
 from uuid import UUID
 
 from storage import (
-    BLOCK_SEPARATOR, SESSION_HEADER, project_directory, split_blocks, validate_date,
+    BLOCK_SEPARATOR, SESSION_HEADER, prepare_storage, project_directory, split_blocks,
+    validate_date,
 )
 
 
@@ -201,6 +202,7 @@ def save(plan, summary):
     if not plan["pending"]:
         raise ValueError("No new raw summaries to roll up.")
     _, project = project_directory(plan["cwd"])
+    prepare_storage(plan["cwd"])
     rollup_directory = project / "rollup"
     rollup_directory.mkdir(parents=True, exist_ok=True)
     lock_path = rollup_directory / ".lock"

@@ -88,8 +88,9 @@ to your Python and skill install, so keep these files local (for example via
 files are left alone; a conflicting hook at the same filename is rejected.
 
 **Global setup** writes `~/.copilot/hooks/session-info.json` and
-`~/.copilot/session-info-settings.json` (under `COPILOT_HOME` if set). Summaries
-always stay under `~/.copilot/session-info`.
+`~/.copilot/session-info-settings.json` (under `COPILOT_HOME` if set).
+Summary storage is configured separately; see
+[storage configuration](installation.md#summary-storage).
 
 Do not move the skill installation while hooks reference it.
 
@@ -106,8 +107,8 @@ python3 "$AUTOSAVE" initialize \
 ```
 
 Use the real ID and original local start date. A working-directory change to
-another storage project needs its own initialization; subdirectories inherit
-the repo opt-in but keep separate storage.
+another storage project needs its own initialization. Subdirectories share
+their repository's storage and inherit its opt-in.
 
 ## How it works
 

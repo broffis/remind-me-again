@@ -1,6 +1,6 @@
 ---
 name: remind-me-again
-description: Save or retrieve session info, recall saved project progress, wrap up a session, or create incremental rollups. Include related session IDs, dates, and resume commands under ~/.copilot/session-info.
+description: Save or retrieve session info, recall saved project progress, wrap up a session, or create incremental rollups. Include related session IDs, dates, and resume commands in configured local storage.
 ---
 
 # Save a session summary
@@ -173,8 +173,7 @@ Setup commands are in the workspace README.
 ## Gather context
 
 1. Identify the current session's working directory, not this skill's directory.
-   Preserve the full path relative to the user's home directory: for example,
-   `~/personal/recipe-app` maps to `personal/recipe-app`.
+   Repository subdirectories share the repository's configured storage.
 2. Obtain the exact current session ID from trusted runtime context or current
    session metadata. A runtime-provided session-state directory whose basename
    is a UUID can supply the ID. Never select the newest session, use a subagent's
@@ -228,8 +227,8 @@ and leaves other sessions untouched. Because the earlier text is replaced,
 every save must be a cumulative summary of the whole session, folding in
 anything from a previous save visible in the conversation.
 
-The working directory must exist below the user's home directory. If it does
-not, stop and explain the unsupported path; do not invent a storage mapping.
+The working directory must exist. Outside a Git repository, the user must
+explicitly configure `REMIND_ME_AGAIN_STORAGE`; do not invent a storage mapping.
 If the helper fails, report the error and do not claim the summary was saved.
 On success, tell the user the saved path and resume command.
 

@@ -14,7 +14,7 @@ import tempfile
 from uuid import UUID
 
 from save_summary import save_summary
-from storage import project_directory, validate_date
+from storage import prepare_storage, project_directory, repository, validate_date
 
 
 EVENTS = ("sessionStart", "userPromptSubmitted", "agentStop", "sessionEnd")
@@ -62,15 +62,6 @@ def copilot_home():
     return Path(os.environ.get("COPILOT_HOME", str(Path.home() / ".copilot"))).expanduser()
 
 
-def repository(cwd):
-    """Find the nearest Git root, including worktrees whose .git is a file."""
-    directory = Path(cwd).expanduser().resolve(strict=True)
-    for candidate in (directory, *directory.parents):
-        if (candidate / ".git").exists():
-            return candidate
-    return None
-
-
 def settings(path):
     regular_path(path)
     if not path.exists():
@@ -83,6 +74,11 @@ def settings(path):
             raise ValueError(f"{feature} must be true or false: {path}")
     if value.get("checkpoint_transport", "shell") not in ("shell", "mcp"):
         raise ValueError(f"checkpoint_transport must be shell or mcp: {path}")
+    if "storage_directory" in value and (
+        not isinstance(value["storage_directory"], str)
+        or not Path(value["storage_directory"]).expanduser().is_absolute()
+    ):
+        raise ValueError(f"storage_directory must be an absolute path: {path}")
     return value
 
 
@@ -221,6 +217,28 @@ def configure_transport(cwd, transport):
     return path
 
 
+def configure_storage(cwd, location):
+    root = repository(cwd)
+    if root is None:
+        raise ValueError(
+            "Repository storage configuration requires a Git repository; "
+            "set REMIND_ME_AGAIN_STORAGE outside Git."
+        )
+    location = Path(location).expanduser()
+    if not location.is_absolute():
+        raise ValueError("Storage directory must be an absolute path.")
+    if location.is_symlink():
+        raise ValueError("Storage directory must not be a symbolic link.")
+    resolved = location.resolve()
+    if resolved == root or resolved == root / ".git" or resolved.is_relative_to(root / ".git"):
+        raise ValueError("Storage directory cannot be the repository root or Git metadata.")
+    path = root / ".github/session-info.json"
+    value = settings(path)
+    value["storage_directory"] = str(resolved)
+    write_json(path, value)
+    return path
+
+
 def checkpoint_transport(cwd):
     root = repository(cwd)
     if root is None:
@@ -302,6 +320,7 @@ def read_state(cwd, session_id):
 def state_lock(cwd, session_id):
     """Serialize hook events and checkpoint writes for one project/session."""
     path = state_path(cwd, session_id)
+    prepare_storage(cwd)
     path.parent.mkdir(parents=True, exist_ok=True)
     lock_path = regular_path(path.with_suffix(".lock"))
     with lock_path.open("a") as lock:
@@ -378,6 +397,7 @@ def autoread(payload):
     # Share session ID/path validation, but keep reading state independent of
     # autosave initialization (including for previously unknown resumed sessions).
     project = state_path(cwd, session_id).parent.parent
+    prepare_storage(cwd)
     folder = project / ".autoread"
     if not folder.resolve().is_relative_to(project.resolve()):
         raise ValueError("Autoread state must remain inside the project storage.")
@@ -542,6 +562,9 @@ def main():
     transport = commands.add_parser("configure-transport")
     transport.add_argument("--cwd", required=True)
     transport.add_argument("--mode", choices=("shell", "mcp"), required=True)
+    storage = commands.add_parser("configure-storage")
+    storage.add_argument("--cwd", required=True)
+    storage.add_argument("--path", required=True)
     hook = commands.add_parser("hook")
     hook.add_argument("event", choices=EVENTS)
     for name in ("initialize", "checkpoint"):
@@ -564,6 +587,8 @@ def main():
             print(configure(args.scope, args.mode, args.cwd, args.feature))
         elif args.command == "configure-transport":
             print(configure_transport(args.cwd, args.mode))
+        elif args.command == "configure-storage":
+            print(configure_storage(args.cwd, args.path))
         elif args.command == "hook":
             print(json.dumps(handle(args.event, json.load(sys.stdin))))
         elif args.command == "initialize":
