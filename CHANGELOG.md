@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/broffis/remind-me-again/compare/v0.6.0...v0.7.0) (2026-12-01)
+
+
+### Features
+
+* make summary storage configurable ([#28](https://github.com/broffis/remind-me-again/issues/28)) ([106ded6](https://github.com/broffis/remind-me-again/commit/106ded6c62f091171685d9a97a95c81f0b19cbf8))
+
 ## [0.6.0](https://github.com/broffis/remind-me-again/compare/v0.5.0...v0.6.0) (2026-10-28)
 
 
