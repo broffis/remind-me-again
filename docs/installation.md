@@ -10,6 +10,42 @@ Installation copies the skill and its Python helpers into
 settings. Do not use `copilot skill add <SKILL.md URL>`: it installs only the
 Markdown file and omits the required helpers.
 
+## Summary storage
+
+By default, repository history is shared by all its subdirectories in
+`<repo>/.remind-me-again`. On the first write, the tool creates an internal
+`.gitignore` when necessary; it refuses to hide existing unignored files or
+write into storage containing tracked files. The shared repository `.gitignore`
+is not changed. Do not force-add private summaries.
+
+Choose a different absolute directory for a repository with:
+
+```sh
+python3 "$HOME/.copilot/skills/remind-me-again/scripts/autosave.py" \
+  configure-storage --cwd "$PWD" --path "/absolute/path/to/storage"
+```
+
+This records the path in `.github/session-info.json`, which may contain personal
+paths. Changing it does not move existing data. Outside Git, set the absolute
+`REMIND_ME_AGAIN_STORAGE` environment variable in the environment running the
+skill or hooks.
+
+To explicitly merge legacy histories from `~/.copilot/session-info`, first stop
+Copilot and all other writers for the repository, then run:
+
+```sh
+python3 "$HOME/.copilot/skills/remind-me-again/scripts/migrate_storage.py" \
+  --cwd "$PWD" --confirm-offline
+```
+
+Migration combines repository and subdirectory histories, retaining the newest
+saved block for duplicate session/date pairs and merging rollup coverage and
+summaries. Existing legacy files are left untouched; destination backups are
+kept in `.migration-backups`. Conflicting equal timestamps and previously
+migrated sources that have changed are reported rather than guessed. Autosave
+state is not migrated: initialize an existing session with its original start
+date before resuming it, as described in [automation.md](automation.md).
+
 The skill is installed once for the current user and is available across
 projects. No `--global` flag is needed or accepted for `install` or `update`.
 The `--global` flag is only an uninstall option for cleaning up global

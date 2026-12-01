@@ -66,8 +66,8 @@ the matching approvals from this repo's entry. Uninstall also removes them
 
 2. Enable only `get_checkpoint_context`, `save_checkpoint`, and `get_settings`.
 3. Use the exact working directory of your Copilot session, including any
-   subdirectory (storage is mapped by working directory, not Git root). The
-   server serves only that directory; don't reuse it for other projects.
+   subdirectory. Repository subdirectories share history, but the server remains
+   bound to the exact configured working directory; don't reuse it for other projects.
 4. If you use `COPILOT_HOME`, pass it in the server's environment so the writer
    reads the same global settings as your hooks.
 5. Approve through the CLI's controls, or start with:

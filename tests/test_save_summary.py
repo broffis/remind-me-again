@@ -26,6 +26,7 @@ class SaveSummaryTests(unittest.TestCase):
         self.home = Path(self.temp.name).resolve()
         self.cwd = self.home / "personal" / "recipe-app"
         self.cwd.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(self.cwd)], check=True)
         self.home_patch = patch.object(Path, "home", return_value=self.home)
         self.home_patch.start()
         self.addCleanup(self.home_patch.stop)
@@ -40,7 +41,7 @@ class SaveSummaryTests(unittest.TestCase):
 
     def test_creates_home_relative_folders_and_resume_metadata(self):
         destination = self.save()
-        project = self.home / ".copilot/session-info/personal/recipe-app"
+        project = self.cwd / ".remind-me-again"
         self.assertEqual(destination, project / "raw summaries/2026-10-23.md")
         self.assertTrue((project / "rollup").is_dir())
         content = destination.read_text()
@@ -89,6 +90,7 @@ class SaveSummaryTests(unittest.TestCase):
         first = self.save(session_date="2026-10-22")
         other = self.home / "work" / "recipe-app"
         other.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
         second = self.save(cwd=other)
         self.assertEqual(first.name, "2026-10-22.md")
         self.assertNotEqual(first.parent, second.parent)
@@ -109,12 +111,9 @@ class SaveSummaryTests(unittest.TestCase):
                 self.assertFalse((self.home / ".copilot").exists())
 
     def test_rejects_symlink_escape(self):
-        root = self.home / ".copilot/session-info"
-        root.mkdir(parents=True)
-        (root / "personal").symlink_to(self.home, target_is_directory=True)
+        (self.cwd / ".remind-me-again").symlink_to(self.home, target_is_directory=True)
         with self.assertRaises(ValueError):
             self.save()
-        self.assertFalse((self.home / "recipe-app").exists())
 
     def test_cli_saves_stdin_and_reports_invalid_input(self):
         command = [

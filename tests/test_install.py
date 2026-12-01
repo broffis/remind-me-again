@@ -39,6 +39,17 @@ class InstallTests(unittest.TestCase):
             installer.install(ROOT, self.skills)
         self.assertEqual(installer.install(ROOT, self.skills, update=True), destination)
 
+    def test_update_accepts_previous_install_without_migration_helper(self):
+        destination = installer.install(ROOT, self.skills)
+        helper = destination / "scripts/migrate_storage.py"
+        helper.unlink()
+        manifest_path = destination / installer.MANIFEST
+        manifest = json.loads(manifest_path.read_text())
+        del manifest["files"]["scripts/migrate_storage.py"]
+        manifest_path.write_text(json.dumps(manifest))
+        installer.install(ROOT, self.skills, update=True)
+        self.assertTrue(helper.is_file())
+
     def test_update_rejects_incomplete_manifest_without_modifying_install(self):
         destination = installer.install(ROOT, self.skills)
         (destination / "scripts/checkpoint_mcp.py").unlink()

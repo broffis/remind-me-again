@@ -168,7 +168,8 @@ class CheckpointMCPTests(unittest.TestCase):
                         self.cwd, {"name": "save_checkpoint", "arguments": arguments}
                     )
         other = self.home / "other"
-        (other / ".git").mkdir(parents=True)
+        other.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
         autosave.configure("repo", "on", other)
         with self.assertRaisesRegex(ValueError, "Missing autosave"):
             checkpoint_mcp.call_tool(other, params)
