@@ -16,7 +16,7 @@ CI enforces at least 90.01% line coverage separately for Python and JavaScript. 
 ## Architecture
 
 - `remind-me-again/SKILL.md` is the agent-facing operation contract and is copied into installed skill directories. It orchestrates saving, reading, rollups, and configuration; Python helpers implement the filesystem operations.
-- `storage.py` maps work directories below the user's home to `~/.copilot/session-info/<home-relative-project>/`. `save_summary.py` writes or replaces daily per-session blocks; `rollup.py` prepares and validates incremental rollups; `retrieval.py` reads rollups and uncovered raw blocks.
+- `storage.py` resolves shared repository storage, or an explicitly configured location outside Git. `save_summary.py` writes or replaces daily per-session blocks; `rollup.py` prepares and validates incremental rollups; `retrieval.py` reads rollups and uncovered raw blocks. `migrate_storage.py` merges legacy histories offline.
 - `autosave.py` manages opt-in repo/global hooks and checkpoint deduplication. `checkpoint_mcp.py` exposes a project-bound stdio MCP writer and settings reader; `setup_mcp.py` registers or removes MCP/hook configuration.
 - `install.py` and `bin/remind-me-again.cjs` are distribution entry points. The Node CLI forwards actions to the Python installer; the npm package has no runtime dependencies or install lifecycle scripts.
 - `build_release.py` packages the skill, helpers, installer, README, and license into a versioned ZIP plus checksum. `.github/workflows/verify.yml` is the CI release gate; `release.yml` publishes npm and ZIP assets.
@@ -24,7 +24,8 @@ CI enforces at least 90.01% line coverage separately for Python and JavaScript. 
 ## Repository Conventions
 
 - Keep helpers standard-library-only and compatible with Python 3.9 on macOS/Linux. Tests isolate `Path.home()` using temporary homes rather than writing real session data.
-- Preserve home-relative project isolation: working directories must resolve below home, and summary paths must remain under `~/.copilot/session-info`.
+- Repository subdirectories share history in `.remind-me-again` by default; custom paths use the repository setting, or `REMIND_ME_AGAIN_STORAGE` outside Git. Preserve Git-ignore safeguards and never silently hide existing unignored files.
+- Legacy migration requires all writers stopped; preserve originals, rollup coverage, and destination backups. Existing autosave state is not migrated.
 - Raw Markdown is structured: blocks start with `## Session <UUID>` and are separated only before another session header. Saves replace a session's cumulative block; checkpoint markers make retries idempotent.
 - Rollups are incremental and only the same day's rollup is refreshed. Replaced raw blocks become pending again. Preserve v2 block SHA-256 metadata and legacy metadata reading. `rollup save` must reject stale prepared plans.
 - Persisted state uses locks, symlink checks, and temporary files plus atomic replacement; preserve validation and concurrency protections.
