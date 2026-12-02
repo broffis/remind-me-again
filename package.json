@@ -14,7 +14,8 @@
     "bin/remind-me-again.cjs",
     "install.py",
     "remind-me-again/SKILL.md",
-    "remind-me-again/scripts/*.py"
+    "remind-me-again/scripts/*.py",
+    "remind-me-again/scripts/copilot-wrapper.sh"
   ],
   "engines": {
     "node": ">=22"

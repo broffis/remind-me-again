@@ -211,7 +211,7 @@ test('npm tarball contains every helper and can install outside the checkout', (
       'remind-me-again/scripts/rollup.py', 'remind-me-again/scripts/retrieval.py',
       'remind-me-again/scripts/autosave.py', 'LICENSE', 'README.md',
       'remind-me-again/scripts/checkpoint_mcp.py', 'remind-me-again/scripts/setup_mcp.py',
-      'remind-me-again/scripts/migrate_storage.py',
+      'remind-me-again/scripts/migrate_storage.py', 'remind-me-again/scripts/copilot-wrapper.sh',
     ]) {
       assert.ok(files.includes(filename), `Missing ${filename}`);
     }
@@ -229,6 +229,10 @@ test('npm tarball contains every helper and can install outside the checkout', (
     assert.equal(
       readFileSync(path.join(skills, 'remind-me-again/SKILL.md'), 'utf8'),
       readFileSync(path.join(root, 'remind-me-again/SKILL.md'), 'utf8'),
+    );
+    assert.equal(
+      readFileSync(path.join(skills, 'remind-me-again/scripts/copilot-wrapper.sh'), 'utf8'),
+      readFileSync(path.join(root, 'remind-me-again/scripts/copilot-wrapper.sh'), 'utf8'),
     );
   } finally {
     rmSync(temporary, { recursive: true });
