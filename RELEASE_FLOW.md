@@ -6,7 +6,7 @@
 release workflow before any release operation. It runs Python tests, npm tests
 (including packed-installer checks), ZIP creation/checksum validation, and an
 npm package-content dry run (without registry publication checks). The matrix
-covers Python 3.9 / Node 18 on Ubuntu 22.04 and
+covers Python 3.9 / Node 22 on Ubuntu 22.04 and
 Python 3.14 / Node 24 on Linux and macOS. PR titles must use Conventional Commits.
 There are no runtime dependency installs or publishing credentials in PR jobs.
 

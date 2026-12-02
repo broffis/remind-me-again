@@ -56,6 +56,66 @@ To revoke, use Copilot's permission controls, or with Copilot closed remove only
 the matching approvals from this repo's entry. Uninstall also removes them
 (see [installation.md](installation.md#uninstall)).
 
+## Launcher-managed automation
+
+The launcher loads temporary hooks and a project-bound MCP server even when
+started in a repository subdirectory. Settings remain opt-in. If autosave is
+enabled, select MCP transport before launching; shell transport is rejected
+without changing your settings:
+
+```sh
+python3 "$HOME/.copilot/skills/remind-me-again/scripts/autosave.py" \
+  configure-transport --cwd "$PWD" --mode mcp
+```
+
+Update the installed skill and preview migration of existing registrations:
+
+```sh
+remind-me-again migrate-launcher --cwd "$PWD" --dry-run
+# or use the installed helper directly
+python3 "$HOME/.copilot/skills/remind-me-again/scripts/setup_mcp.py" \
+  --migrate-launcher --cwd "$PWD" --dry-run
+```
+
+Close Copilot and omit `--dry-run` to apply the migration. It removes recognized
+project hooks and MCP registrations,
+preserves unrelated entries, settings, approvals, and saved summaries, and
+refuses unrecognized or modified managed definitions. Re-running it is safe.
+After migration, normal Copilot sessions may no longer run autosave or
+autoread or have the MCP writer; use the launcher instead. Settings may still
+show enabled because migration intentionally preserves them.
+
+The launcher refuses to start while recognized project or global registrations
+remain. Global registrations are removed only when `--global` is explicitly
+supplied. Migrating them affects **all projects**, including ordinary sessions
+outside the current repository. Preview global changes and close all affected
+Copilot sessions first.
+
+Start from the repository or a subdirectory:
+
+```sh
+remind-me-again launch
+# or, without a globally installed command
+npx remind-me-again launch -- --resume=<sessionId>
+```
+
+Copilot options are forwarded; `--skills-dir <directory>` before `--` selects
+a custom skill installation. The direct Python equivalent is
+`python3 "$HOME/.copilot/skills/remind-me-again/scripts/launcher.py"`.
+Permissions still apply: approve the three MCP tools through Copilot's controls
+or pass the narrow `--allow-tool` options shown below.
+
+**Isolation limitations:** Update or migrate every older hook installation that
+may run in another project after `/cwd`. An old separately installed copy can
+still write to that project's state; the launcher cannot enforce its behavior.
+Current hooks inherit a project guard. The launcher rejects file-based additional
+MCP configurations, a `remind-me-again` server in inline additional MCP JSON,
+and a forwarded Copilot `--` option terminator. Other inline MCP configuration
+is allowed. The launcher plugin is loaded last to avoid shadowing by explicitly
+supplied plugins, based on testing with Copilot CLI 1.0.118; precedence of
+globally installed plugins or future CLI versions is not guaranteed. Treat this
+as a defense in depth, not an unconditional isolation or security boundary.
+
 ## Manual setup
 
 1. In Copilot, run `/mcp add` with name **remind-me-again**, type **STDIO**, and command:

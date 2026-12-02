@@ -13,6 +13,8 @@ Helpers live in `remind-me-again/scripts/`.
 | `rollup.py` | `prepare` reads rollup history and uncovered raw session blocks; `save` checks that snapshot, renders Markdown, and replaces the file atomically. |
 | `retrieval.py` | `retrieve` combines rollup sections and uncovered raw sections, then applies the context limit. |
 | `autosave.py` | `configure` installs settings/hooks; `handle` dispatches events; `checkpoint` writes the session block before recording success. |
+| `launcher.py`, `launcher_guard.py` | Launch temporary project-bound automation and issue/consume per-call MCP proofs. |
+| `checkpoint_mcp.py`, `setup_mcp.py` | Serve checkpoint tools and manage or migrate recognized MCP registrations. |
 
 Persisted state details:
 
@@ -99,6 +101,11 @@ skill instructions; guided choices and cancellation still need live acceptance
 testing. Python coverage includes subprocesses and all project Python sources;
 JavaScript coverage includes the CLI and publication helper, not test files.
 Coverage tools are development-only dependencies.
+
+The c8 dependency tree overrides `test-exclude`'s `glob` and `minimatch` to
+newer major versions to address advisories. Revisit these overrides when
+upstream supports patched versions directly; verify coverage filtering and
+threshold enforcement when changing them.
 
 ```sh
 python3 -m pip install -r requirements-dev.txt

@@ -11,7 +11,7 @@
 - npm package preview: `npm pack --dry-run --ignore-scripts`
 - Workflow syntax lint: `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`
 
-CI enforces at least 90.01% line coverage separately for Python and JavaScript. Python 3.9+ and Node 18+ are supported; CI tests Ubuntu and macOS.
+CI enforces at least 90.01% line coverage separately for Python and JavaScript. Python 3.9+ and Node 22+ are supported; CI tests Ubuntu and macOS.
 
 ## Architecture
 
@@ -30,4 +30,5 @@ CI enforces at least 90.01% line coverage separately for Python and JavaScript. 
 - Rollups are incremental and only the same day's rollup is refreshed. Replaced raw blocks become pending again. Preserve v2 block SHA-256 metadata and legacy metadata reading. `rollup save` must reject stale prepared plans.
 - Persisted state uses locks, symlink checks, and temporary files plus atomic replacement; preserve validation and concurrency protections.
 - Installation does not enable automation. Explicit MCP setup enables repo autosave and selects MCP transport; permission approval is a separate opt-in. Preserve unrelated configuration and refuse conflicting or modified managed setup.
+- This repository ignores its generated `.github/session-info.json`, `.github/hooks/session-info.json`, and `.mcp.json`; do not commit local settings or absolute paths from them.
 - Update distribution payloads when adding helpers: check `install.py`, `build_release.py`, npm packaging, and their tests. Keep `package.json` and `.release-please-manifest.json` versions consistent.

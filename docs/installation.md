@@ -67,7 +67,7 @@ You can delete the extracted files afterward.
 
 ## Install with npm/npx
 
-Requires Node.js 18+. This is another entry point to the same Python installer
+Requires Node.js 22+. This is another entry point to the same Python installer
 (Python is still required); no clone or permanent npm install is needed.
 
 ```sh

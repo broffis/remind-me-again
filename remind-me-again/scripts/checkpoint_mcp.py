@@ -2,11 +2,14 @@
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+from uuid import UUID
 
 from autosave import checkpoint, checkpoint_context, configuration_status, repository
-from storage import project_directory
+from launcher_guard import consume
+from storage import project_directory, require_project
 
 
 PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
@@ -95,7 +98,7 @@ def call_tool(cwd, params):
     return {"content": [{"type": "text", "text": str(destination)}]}
 
 
-def respond(message, cwd, initialized):
+def respond(message, cwd, initialized, proof_directory=None, session_id=None):
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return {
             "jsonrpc": "2.0", "id": None,
@@ -125,6 +128,8 @@ def respond(message, cwd, initialized):
         response["result"] = {"tools": [CONTEXT_TOOL, TOOL, SETTINGS_TOOL]}
     elif method == "tools/call":
         try:
+            if proof_directory is not None:
+                consume(proof_directory, session_id, params)
             response["result"] = call_tool(cwd, params)
         except (OSError, ValueError, KeyError, TypeError) as error:
             operation = (
@@ -140,7 +145,7 @@ def respond(message, cwd, initialized):
     return response, initialized
 
 
-def serve(cwd, source, output):
+def serve(cwd, source, output, proof_directory=None, session_id=None):
     initialized = False
     for line in source:
         try:
@@ -151,7 +156,9 @@ def serve(cwd, source, output):
                 "error": {"code": -32700, "message": "Invalid JSON."},
             }
         else:
-            response, initialized = respond(message, cwd, initialized)
+            response, initialized = respond(
+                message, cwd, initialized, proof_directory, session_id
+            )
         if response is not None:
             output.write(json.dumps(response) + "\n")
             output.flush()
@@ -160,15 +167,28 @@ def serve(cwd, source, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cwd", type=Path, required=True)
+    parser.add_argument("--expected-project", type=Path)
+    parser.add_argument("--proof-directory", type=Path)
     args = parser.parse_args()
     try:
         cwd = args.cwd.expanduser().resolve(strict=True)
+        if args.expected_project is not None:
+            require_project(cwd, args.expected_project)
+        session_id = None
+        if args.proof_directory is not None:
+            if args.expected_project is None:
+                raise ValueError("A launcher proof directory requires an expected project.")
+            session_id = os.environ.get("COPILOT_AGENT_SESSION_ID")
+            if not session_id or str(UUID(session_id)) != session_id.lower():
+                raise ValueError("Launcher requires the current Copilot session ID.")
+            if args.proof_directory.is_symlink() or not args.proof_directory.is_dir():
+                raise ValueError("Invalid launcher proof directory.")
         project_directory(cwd)
         if repository(cwd) is None:
             raise ValueError("--cwd must be inside a Git repository.")
         sys.stdin.reconfigure(encoding="utf-8")
         sys.stdout.reconfigure(encoding="utf-8")
-        serve(cwd, sys.stdin, sys.stdout)
+        serve(cwd, sys.stdin, sys.stdout, args.proof_directory, session_id)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Checkpoint MCP server error: {error}\n")
 

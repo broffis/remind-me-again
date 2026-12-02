@@ -28,7 +28,7 @@ You can choose an absolute storage directory per repository. Outside Git, set
 
 ## Quick start
 
-Requires **Python 3.9+ on macOS or Linux** and Copilot CLI. With Node.js 18+,
+Requires **Python 3.9+ on macOS or Linux** and Copilot CLI. With Node.js 22+,
 install using:
 
 ```sh
@@ -45,6 +45,8 @@ python3 install.py
 
 Then in Copilot CLI run `/skills reload` and `/skills info remind-me-again`.
 Autosave and autoread stay off unless you enable them.
+For project-bound automation from repository subdirectories, see the
+[launcher and migration guide](docs/mcp-setup.md#launcher-managed-automation).
 
 | Prompt                                         | Result                                                  |
 | ---------------------------------------------- | ------------------------------------------------------- |
