@@ -50,6 +50,17 @@ class InstallTests(unittest.TestCase):
         installer.install(ROOT, self.skills, update=True)
         self.assertTrue(helper.is_file())
 
+    def test_update_accepts_previous_install_without_shell_wrapper(self):
+        destination = installer.install(ROOT, self.skills)
+        helper = destination / "scripts/copilot-wrapper.sh"
+        helper.unlink()
+        manifest_path = destination / installer.MANIFEST
+        manifest = json.loads(manifest_path.read_text())
+        del manifest["files"]["scripts/copilot-wrapper.sh"]
+        manifest_path.write_text(json.dumps(manifest))
+        installer.install(ROOT, self.skills, update=True)
+        self.assertTrue(helper.is_file())
+
     def test_update_accepts_previous_install_without_launcher_guard(self):
         destination = installer.install(ROOT, self.skills)
         helper = destination / "scripts/launcher_guard.py"

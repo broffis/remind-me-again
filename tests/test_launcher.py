@@ -1,7 +1,10 @@
 import json
 import io
+import os
 from pathlib import Path
+import shutil
 import stat
+import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr
@@ -9,6 +12,7 @@ from unittest.mock import patch
 
 import test_autosave
 import autosave
+import install
 import setup_mcp
 
 
@@ -160,6 +164,65 @@ class LauncherTests(unittest.TestCase):
         with patch.object(launcher, "launch", return_value=-15), \
                 patch.object(sys, "argv", ["launcher.py"]):
             self.assertEqual(launcher.main(), 143)
+
+
+class ShellWrapperTests(unittest.TestCase):
+    setUp = test_autosave.AutosaveTests.setUp
+
+    def test_wrapper_routes_only_the_first_flag_and_preserves_arguments(self):
+        root = Path(__file__).resolve().parents[1]
+        installed = install.install(root, self.home / ".copilot/skills")
+        wrapper = installed / "scripts/copilot-wrapper.sh"
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir()
+        executable = bin_dir / "copilot"
+        executable.write_text(
+            f"#!{sys.executable}\n"
+            "import json, os, sys\n"
+            "print(json.dumps({'args': sys.argv[1:], "
+            "'project': os.environ.get('REMIND_ME_AGAIN_LAUNCH_PROJECT')}))\n"
+            "sys.exit(23)\n"
+        )
+        executable.chmod(0o755)
+        env = dict(os.environ, HOME=str(self.home), PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        env.pop("REMIND_ME_AGAIN_LAUNCHER", None)
+        env.pop("REMIND_ME_AGAIN_LAUNCH_PROJECT", None)
+        for shell in ("sh", "bash", "zsh"):
+            executable_shell = shutil.which(shell)
+            if not executable_shell:
+                continue
+            with self.subTest(shell=shell):
+                def run(*args, cwd=self.cwd, environment=env):
+                    return subprocess.run(
+                        [executable_shell, "-c", '. "$1"; shift; copilot "$@"',
+                         "wrapper-test", str(wrapper), *args],
+                        cwd=cwd, env=environment, text=True, capture_output=True,
+                    )
+
+                plain = run("--model", "value with spaces", "", "--rma=on")
+                self.assertEqual(plain.returncode, 23, plain.stderr)
+                self.assertEqual(json.loads(plain.stdout), {
+                    "args": ["--model", "value with spaces", "", "--rma=on"],
+                    "project": None,
+                })
+
+                launched = run("--rma=on", "--model", "value with spaces", "--resume=abc")
+                self.assertEqual(launched.returncode, 23, launched.stderr)
+                result = json.loads(launched.stdout)
+                self.assertEqual(result["args"][:3], ["--model", "value with spaces", "--resume=abc"])
+                self.assertEqual(result["args"][3], "--plugin-dir")
+                self.assertEqual(result["project"], str(self.repo))
+
+                missing = run("--rma=on", cwd=self.home)
+                self.assertNotEqual(missing.returncode, 0)
+                self.assertIn("requires a Git repository", missing.stderr)
+
+                overridden = run(
+                    "--rma=on",
+                    environment=dict(env, REMIND_ME_AGAIN_LAUNCHER=str(self.home / "missing.py")),
+                )
+                self.assertNotEqual(overridden.returncode, 0)
+                self.assertIn("missing.py", overridden.stderr)
 
 
 if __name__ == "__main__":

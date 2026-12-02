@@ -15,7 +15,11 @@ It accepts no commands, working-directory overrides, or output paths, and can
 only write for its configured directory, subject to autosave opt-in and current
 tokens. It cannot enable automation, register itself, or grant approvals.
 
-## One-command setup
+## Persistent project setup
+
+This is an alternative to the [launcher](#launcher-managed-automation), not a
+prerequisite for it. It registers project hooks and an MCP server for normal
+`copilot` sessions; those registrations conflict with the launcher.
 
 Close Copilot for this project, then run from the directory you'll use it in:
 
@@ -58,52 +62,137 @@ the matching approvals from this repo's entry. Uninstall also removes them
 
 ## Launcher-managed automation
 
-The launcher loads temporary hooks and a project-bound MCP server even when
-started in a repository subdirectory. Settings remain opt-in. If autosave is
-enabled, select MCP transport before launching; shell transport is rejected
-without changing your settings:
+Use this path to start Copilot with temporary hooks and a project-bound MCP
+server, including from repository subdirectories. The launcher creates a
+temporary plugin for each session; you do not need to register the server with
+`/mcp add` or install a separate plugin. It requires a Git repository.
+
+### Set up and launch
+
+1. Install or update to v0.8.0 or newer (see
+   [installation](installation.md)), and make sure `copilot` is on your PATH.
+   Run the following commands in a regular terminal from the repository or
+   subdirectory where you will start Copilot. For a custom skill directory,
+   substitute its path for the default below.
+
+   ```sh
+   S="$HOME/.copilot/skills/remind-me-again/scripts"
+   ```
+
+2. Choose which features to enable. Both are off by default; existing global
+   or repository settings continue to apply. Check effective settings with:
+
+   ```sh
+   python3 "$S/autosave.py" status --cwd "$PWD"
+   ```
+
+   To enable autosave for this repository, run the first command below. To
+   enable autoread too, run the second. These commands also install regular
+   repo hooks; the migration in step 4 removes those hooks while preserving
+   your settings.
+
+   ```sh
+   python3 "$S/autosave.py" configure --cwd "$PWD" --feature autosave --scope repo --mode on
+   python3 "$S/autosave.py" configure --cwd "$PWD" --feature autoread --scope repo --mode on
+   ```
+
+   Repository settings live in `.github/session-info.json`; keep this file
+   local and Git-ignored. See [automation](automation.md#settings-and-precedence)
+   for overrides and global settings.
+
+3. If autosave is enabled, select MCP transport for **each repository** you
+   launch, including repositories that inherit a global autosave setting:
+
+   ```sh
+   python3 "$S/autosave.py" configure-transport --cwd "$PWD" --mode mcp
+   ```
+
+   This only selects transport; it does not enable autosave. The launcher
+   rejects enabled autosave with shell transport without changing settings.
+
+4. Preview removal of existing recognized project hooks and MCP registrations:
+
+   ```sh
+   python3 "$S/setup_mcp.py" --migrate-launcher --cwd "$PWD" --dry-run
+   # or, with the npm package
+   npx remind-me-again migrate-launcher --cwd "$PWD" --dry-run
+   ```
+
+   Close Copilot sessions for this project, review the preview, and rerun
+   without `--dry-run`. Migration preserves unrelated entries, settings,
+   approvals, and saved summaries; it refuses unrecognized or modified managed
+   definitions. Re-running it is safe.
+
+   The launcher also refuses recognized **global** registrations. If present,
+   preview them by adding `--global` to the migration command, then close all
+   affected Copilot sessions and run the same command without `--dry-run`:
+
+   ```sh
+   python3 "$S/setup_mcp.py" --migrate-launcher --cwd "$PWD" --global --dry-run
+   python3 "$S/setup_mcp.py" --migrate-launcher --cwd "$PWD" --global
+   ```
+
+   Global migration affects **all projects**. After migration, normal Copilot
+   sessions may no longer run autosave or autoread or have the MCP writer, even
+   though settings still show enabled. Use the launcher instead.
+
+5. Start a new session from the repository or subdirectory:
+
+   ```sh
+   npx remind-me-again launch
+   # Or resume an existing session:
+   npx remind-me-again launch -- --resume=<sessionId>
+   ```
+
+   If the npm command is installed globally, use `remind-me-again launch`.
+   Without npm, use `python3 "$S/launcher.py"`. Copilot options are forwarded;
+   the npm command accepts `--skills-dir <directory>` before `--` for a custom
+   skill installation. Approve the three MCP tools through Copilot's controls
+   or pass the narrow `--allow-tool` options shown in [manual setup](#manual-setup).
+
+### Optional `copilot --rma=on` shortcut
+
+After installing a version that includes the shell wrapper, opt in by sourcing
+it in your shell:
 
 ```sh
-python3 "$HOME/.copilot/skills/remind-me-again/scripts/autosave.py" \
-  configure-transport --cwd "$PWD" --mode mcp
+. "$HOME/.copilot/skills/remind-me-again/scripts/copilot-wrapper.sh"
+copilot --rma=on
+copilot --rma=on --resume=<sessionId>
 ```
 
-Update the installed skill and preview migration of existing registrations:
+Put the source line in your shell startup file (such as `~/.zshrc` or
+`~/.bashrc`) to enable it in future shells; the installer does not change
+shell configuration. Remove an existing `copilot` alias before sourcing it.
+This defines a shell function named `copilot`, replacing any existing function
+with that name. To stop using it, remove the source line and open a new shell.
 
-```sh
-remind-me-again migrate-launcher --cwd "$PWD" --dry-run
-# or use the installed helper directly
-python3 "$HOME/.copilot/skills/remind-me-again/scripts/setup_mcp.py" \
-  --migrate-launcher --cwd "$PWD" --dry-run
-```
+The flag must be the **first** argument. It launches the same temporary plugin
+and still requires the setup and migration steps above. Without the flag, the
+function runs the `copilot` executable normally, even outside Git. Only shells
+that source the wrapper recognize the flag; scripts and other applications
+calling the executable directly do not. Other options are forwarded unchanged;
+as with the launcher, a forwarded `--` option terminator is rejected.
 
-Close Copilot and omit `--dry-run` to apply the migration. It removes recognized
-project hooks and MCP registrations,
-preserves unrelated entries, settings, approvals, and saved summaries, and
-refuses unrecognized or modified managed definitions. Re-running it is safe.
-After migration, normal Copilot sessions may no longer run autosave or
-autoread or have the MCP writer; use the launcher instead. Settings may still
-show enabled because migration intentionally preserves them.
+For a custom skill installation, source `scripts/copilot-wrapper.sh` from that
+installation and set `REMIND_ME_AGAIN_LAUNCHER` to the absolute path of its
+`scripts/launcher.py` before invoking the function.
 
-The launcher refuses to start while recognized project or global registrations
-remain. Global registrations are removed only when `--global` is explicitly
-supplied. Migrating them affects **all projects**, including ordinary sessions
-outside the current repository. Preview global changes and close all affected
-Copilot sessions first.
+### Verify and troubleshoot
 
-Start from the repository or a subdirectory:
+In the launched session, use `/mcp list` to check the server's live status and
+`/mcp get remind-me-again` to inspect its tools. With autosave enabled, complete
+a turn and look for the short “Remind-me-again autosave requested” message and
+then “Remind-me-again autosave executed.” Check the saved session block in
+`.remind-me-again/raw summaries/` (or your configured storage). Settings alone
+do not prove that the server connected or a checkpoint was saved.
 
-```sh
-remind-me-again launch
-# or, without a globally installed command
-npx remind-me-again launch -- --resume=<sessionId>
-```
-
-Copilot options are forwarded; `--skills-dir <directory>` before `--` selects
-a custom skill installation. The direct Python equivalent is
-`python3 "$HOME/.copilot/skills/remind-me-again/scripts/launcher.py"`.
-Permissions still apply: approve the three MCP tools through Copilot's controls
-or pass the narrow `--allow-tool` options shown below.
+If resuming a session that started before autosave was enabled or whose
+autosave state was not migrated, a missing-state error requires initialization
+with the **original session ID and start date** before resuming; see
+[enabling for an existing session](automation.md#enabling-for-an-existing-session).
+If a tool is unavailable, denied, or fails, the agent reports the error rather
+than falling back to shell.
 
 **Isolation limitations:** Update or migrate every older hook installation that
 may run in another project after `/cwd`. An old separately installed copy can

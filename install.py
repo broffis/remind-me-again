@@ -25,6 +25,7 @@ PAYLOAD = [
     "scripts/checkpoint_mcp.py",
     "scripts/launcher_guard.py",
     "scripts/launcher.py",
+    "scripts/copilot-wrapper.sh",
     "scripts/setup_mcp.py",
 ]
 
@@ -41,18 +42,19 @@ def check_managed_install(destination):
     if not manifest_path.is_file() or manifest_path.is_symlink():
         raise ValueError("Existing skill is not a managed installation.")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    previous_payload = set(PAYLOAD) - {"scripts/copilot-wrapper.sh"}
     if (
         not isinstance(manifest, dict)
         or manifest.get("installer") != SKILL_NAME
         or manifest.get("version") != 1
         or not isinstance(manifest.get("files"), dict)
-        or set(manifest["files"]) not in (
-            set(PAYLOAD), set(PAYLOAD) - {"scripts/migrate_storage.py"},
-            set(PAYLOAD) - {"scripts/launcher_guard.py"},
-            set(PAYLOAD) - {"scripts/launcher_guard.py", "scripts/migrate_storage.py"},
-            set(PAYLOAD) - {"scripts/launcher.py"},
-            set(PAYLOAD) - {"scripts/launcher.py", "scripts/launcher_guard.py"},
-            set(PAYLOAD) - {
+        or set(manifest["files"]) - {"scripts/copilot-wrapper.sh"} not in (
+            previous_payload, previous_payload - {"scripts/migrate_storage.py"},
+            previous_payload - {"scripts/launcher_guard.py"},
+            previous_payload - {"scripts/launcher_guard.py", "scripts/migrate_storage.py"},
+            previous_payload - {"scripts/launcher.py"},
+            previous_payload - {"scripts/launcher.py", "scripts/launcher_guard.py"},
+            previous_payload - {
                 "scripts/launcher.py", "scripts/launcher_guard.py", "scripts/migrate_storage.py",
             },
         )
