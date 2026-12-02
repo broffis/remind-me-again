@@ -1,7 +1,7 @@
 # Autoread and autosave
 
 Back to the [README](../README.md). Both features are **off by default** and
-enabled only by the commands below. For the optional narrower-permission
+require explicit opt-in. For the optional narrower-permission
 transport, see [mcp-setup.md](mcp-setup.md).
 The optional [launcher](mcp-setup.md#launcher-managed-automation) loads
 project-bound hooks from repository subdirectories and requires MCP transport
@@ -41,16 +41,29 @@ an error instead of being treated as disabled.
 - Hook registrations stay installed when a feature is off; they just do nothing.
   Deleting only a repo hook does not disable a global hook.
 
+The examples below configure **autosave**. Replace `autosave` with `autoread`
+to change that feature instead. To enable it in the current repository:
+
+```sh
+python3 "$AUTOSAVE" configure --feature autosave --scope repo --mode on
+```
+
+For other changes, choose one command from the target repository:
+
 | Goal | Command |
 | --- | --- |
-| Enable for this repo | `python3 "$AUTOSAVE" configure --feature <autosave\|autoread> --scope repo --mode on` |
-| Enable globally | `... --scope global --mode on` |
-| Opt this repo out | `... --scope repo --mode off` |
-| Use the global default | `... --scope repo --mode inherit` |
-| Disable the global default | `... --scope global --mode off` |
+| Enable globally | `python3 "$AUTOSAVE" configure --feature autosave --scope global --mode on` |
+| Opt this repo out, even if globally enabled | `python3 "$AUTOSAVE" configure --feature autosave --scope repo --mode off` |
+| Use the global default for this repo | `python3 "$AUTOSAVE" configure --feature autosave --scope repo --mode inherit` |
+| Disable the global default | `python3 "$AUTOSAVE" configure --feature autosave --scope global --mode off` |
 
 Explicit repo opt-ins still apply when the global default is off. Restart
 Copilot CLI after setup so hooks load.
+`configure` also installs a regular hook, including when invoked through the
+skill. That hook conflicts with the launcher: after changing a setting for
+launcher use, close the affected sessions and follow the
+[launcher migration steps](mcp-setup.md#launcher-managed-automation) again.
+Global configuration installs a global hook and its migration affects all projects.
 
 ## Autoread
 

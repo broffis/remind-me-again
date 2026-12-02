@@ -212,6 +212,8 @@ test('npm tarball contains every helper and can install outside the checkout', (
       'remind-me-again/scripts/autosave.py', 'LICENSE', 'README.md',
       'remind-me-again/scripts/checkpoint_mcp.py', 'remind-me-again/scripts/setup_mcp.py',
       'remind-me-again/scripts/migrate_storage.py', 'remind-me-again/scripts/copilot-wrapper.sh',
+      'docs/installation.md', 'docs/usage.md', 'docs/automation.md',
+      'docs/mcp-setup.md', 'docs/maintainers.md', 'RELEASE_FLOW.md',
     ]) {
       assert.ok(files.includes(filename), `Missing ${filename}`);
     }

@@ -24,10 +24,18 @@ prerequisite for it. It registers project hooks and an MCP server for normal
 Close Copilot for this project, then run from the directory you'll use it in:
 
 ```sh
-python3 "$HOME/.copilot/skills/remind-me-again/scripts/setup_mcp.py" --approve
-# or, with the npm package
-remind-me-again setup-mcp --approve
+npx remind-me-again setup-mcp --cwd "$PWD" --approve --dry-run
 ```
+
+After reviewing the preview, apply setup:
+
+```sh
+npx remind-me-again setup-mcp --cwd "$PWD" --approve
+```
+
+Omit `--approve` from both to approve tools interactively instead. Without npm,
+replace `npx remind-me-again setup-mcp` with
+`python3 "$HOME/.copilot/skills/remind-me-again/scripts/setup_mcp.py"`.
 
 Setup registers the writer in `.mcp.json`, installs repo hooks, enables repo
 autosave, and selects MCP transport. It preserves unrelated configuration,
@@ -53,8 +61,10 @@ repository's scope.
 - Older CLIs without saved MCP approvals may still prompt; setup never weakens permissions.
 - CLI deny rules and organization policies stay authoritative.
 
-Afterward start Copilot normally; no `--allow-tool` flag is needed. The writer
-stays bound to the exact setup directory, including subdirectories.
+Afterward start Copilot normally from the exact setup directory, including any
+subdirectory. With `--approve`, no `--allow-tool` flag is needed. This is a
+persistent registration, not the launcher plugin; do not use `launch` until
+you have migrated the registrations.
 
 To revoke, use Copilot's permission controls, or with Copilot closed remove only
 the matching approvals from this repo's entry. Uninstall also removes them
@@ -73,11 +83,18 @@ temporary plugin for each session; you do not need to register the server with
    [installation](installation.md)), and make sure `copilot` is on your PATH.
    Run the following commands in a regular terminal from the repository or
    subdirectory where you will start Copilot. For a custom skill directory,
-   substitute its path for the default below.
+   substitute its path for the default below. Close existing Copilot sessions
+   for this project before changing its settings or registrations.
 
    ```sh
    S="$HOME/.copilot/skills/remind-me-again/scripts"
    ```
+
+   The steps below write `.github/session-info.json` and may temporarily create
+   `.github/hooks/session-info.json`. Keep local configuration out of Git:
+   inspect existing and tracked files first, then use an appropriate local
+   exclusion such as `.git/info/exclude`. Do not hide or remove tracked files
+   without reviewing them. See [automation](automation.md#autosave).
 
 2. Choose which features to enable. Both are off by default; existing global
    or repository settings continue to apply. Check effective settings with:
@@ -118,17 +135,26 @@ temporary plugin for each session; you do not need to register the server with
    npx remind-me-again migrate-launcher --cwd "$PWD" --dry-run
    ```
 
-   Close Copilot sessions for this project, review the preview, and rerun
-   without `--dry-run`. Migration preserves unrelated entries, settings,
+   Close Copilot sessions for this project, review the preview, and apply it:
+
+   ```sh
+   python3 "$S/setup_mcp.py" --migrate-launcher --cwd "$PWD"
+   ```
+
+   Migration preserves unrelated entries, settings,
    approvals, and saved summaries; it refuses unrecognized or modified managed
    definitions. Re-running it is safe.
 
    The launcher also refuses recognized **global** registrations. If present,
-   preview them by adding `--global` to the migration command, then close all
-   affected Copilot sessions and run the same command without `--dry-run`:
+   preview them by adding `--global` to the migration command:
 
    ```sh
    python3 "$S/setup_mcp.py" --migrate-launcher --cwd "$PWD" --global --dry-run
+   ```
+
+   After reviewing the preview, close all affected Copilot sessions and apply:
+
+   ```sh
    python3 "$S/setup_mcp.py" --migrate-launcher --cwd "$PWD" --global
    ```
 
@@ -140,25 +166,42 @@ temporary plugin for each session; you do not need to register the server with
 
    ```sh
    npx remind-me-again launch
-   # Or resume an existing session:
-   npx remind-me-again launch -- --resume=<sessionId>
+   ```
+
+   To resume instead, replace the example ID with the actual session ID:
+
+   ```sh
+   SESSION_ID="12345678-1234-1234-1234-123456789abc"
+   npx remind-me-again launch -- "--resume=$SESSION_ID"
    ```
 
    If the npm command is installed globally, use `remind-me-again launch`.
    Without npm, use `python3 "$S/launcher.py"`. Copilot options are forwarded;
    the npm command accepts `--skills-dir <directory>` before `--` for a custom
-   skill installation. Approve the three MCP tools through Copilot's controls
-   or pass the narrow `--allow-tool` options shown in [manual setup](#manual-setup).
+   skill installation. Approve the three MCP tools through Copilot's controls.
+   Alternatively, pass narrow permissions for this launch only:
+
+   ```sh
+   npx remind-me-again launch -- \
+     --allow-tool='remind-me-again(get_checkpoint_context)' \
+     --allow-tool='remind-me-again(save_checkpoint)' \
+     --allow-tool='remind-me-again(get_settings)'
+   ```
 
 ### Optional `copilot --rma=on` shortcut
 
-After installing a version that includes the shell wrapper, opt in by sourcing
-it in your shell:
+After installing v0.9.0 or newer, opt in by sourcing the shell wrapper:
 
 ```sh
 . "$HOME/.copilot/skills/remind-me-again/scripts/copilot-wrapper.sh"
 copilot --rma=on
-copilot --rma=on --resume=<sessionId>
+```
+
+To resume, replace the example ID with the actual session ID:
+
+```sh
+SESSION_ID="12345678-1234-1234-1234-123456789abc"
+copilot --rma=on "--resume=$SESSION_ID"
 ```
 
 Put the source line in your shell startup file (such as `~/.zshrc` or

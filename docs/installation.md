@@ -5,7 +5,7 @@ Back to the [README](../README.md).
 Requires **Python 3.9+ on macOS or Linux** and Copilot CLI. No pip packages
 are needed; Windows is not supported.
 
-Installation copies the skill and its Python helpers into
+Installation copies the skill and its helpers into
 `~/.copilot/skills/remind-me-again`. It never changes autosave or autoread
 settings. Do not use `copilot skill add <SKILL.md URL>`: it installs only the
 Markdown file and omits the required helpers.
@@ -31,15 +31,19 @@ paths. Changing it does not move existing data. Outside Git, set the absolute
 skill or hooks.
 
 To explicitly merge legacy histories from `~/.copilot/session-info`, first stop
-Copilot and all other writers for the repository, then run:
+Copilot and all other writers for the repository. From that Git repository or
+one of its subdirectories, run in a regular terminal:
 
 ```sh
 python3 "$HOME/.copilot/skills/remind-me-again/scripts/migrate_storage.py" \
   --cwd "$PWD" --confirm-offline
 ```
 
-Migration combines repository and subdirectory histories, retaining the newest
-saved block for duplicate session/date pairs and merging rollup coverage and
+This migrates saved history, not launcher registrations. For the latter, see
+[launcher migration](mcp-setup.md#launcher-managed-automation).
+History migration only finds legacy histories for repositories under your home
+directory. It combines repository and subdirectory histories, retaining the
+newest saved block for duplicate session/date pairs and merging rollup coverage and
 summaries. Existing legacy files are left untouched; destination backups are
 kept in `.migration-backups`. Conflicting equal timestamps and previously
 migrated sources that have changed are reported rather than guessed. Autosave
@@ -72,9 +76,10 @@ Requires Node.js 22+. This is another entry point to the same Python installer
 
 ```sh
 npx remind-me-again install
-npx remind-me-again update
-npx remind-me-again uninstall
 ```
+
+After installation, run `/skills reload` and `/skills info remind-me-again`
+inside Copilot. For updates and removal, use the separate sections below.
 
 - No `@latest` suffix is required; unversioned commands use npm's package resolution.
 - Pin a reviewed release with `@<version>`, for example `@0.4.0`.
@@ -96,7 +101,13 @@ copies the skill to the same per-user location as the `npx` command.
 
 ## Update
 
-From a fresh release folder:
+To get the latest published npm release and update the installed skill:
+
+```sh
+npx remind-me-again@latest update
+```
+
+Or, from a freshly downloaded release ZIP:
 
 ```sh
 python3 install.py --update
@@ -111,18 +122,27 @@ and leave opt-in settings unchanged.
 
 **Close Copilot first**: cleanup edits its saved permission file.
 
+From the project directory, run:
+
 ```sh
-python3 install.py --uninstall --cwd /absolute/path/to/project
-# or
-npx remind-me-again uninstall --cwd /absolute/path/to/project
+npx remind-me-again uninstall --cwd "$PWD" --dry-run
 ```
+
+After reviewing the preview, apply cleanup:
+
+```sh
+npx remind-me-again uninstall --cwd "$PWD"
+```
+
+From a release ZIP, use `python3 install.py --uninstall --cwd "$PWD"` instead,
+adding `--dry-run` to preview.
 
 This removes the unmodified managed skill and the project's recognized setup:
 
 - this installation's `remind-me-again` server in `.mcp.json` or `.github/mcp.json`
 - its generated hooks in `.github/hooks/session-info.json`
 - the autosave/autoread/transport keys in `.github/session-info.json`
-- the two exact saved MCP approvals in the repository's permission entry
+- the three saved MCP tool approvals in the repository's permission entry
 
 Unrelated servers, hooks, settings, approvals, and allowed directories are
 preserved. Linked worktrees share their main repository's approval scope.
@@ -139,6 +159,9 @@ Options:
 Things to know:
 
 - **Saved summaries, rollups, and session storage are never deleted.**
+- A configured `storage_directory` is retained in the project settings.
+- If you sourced the optional shell wrapper in a startup file, remove that
+  source line before opening a new shell.
 - The skill install is shared. Other projects' setup remains and may reference
   the removed skill, so clean them first or reinstall before using them.
 - Cleanup can be rerun after the skill is removed.
@@ -150,14 +173,15 @@ Things to know:
 
 Symlink the skill from a checkout instead of copying it:
 
+From the root of your checkout, first check whether the destination already
+exists. Do not replace an existing skill directory blindly.
+
 ```sh
 mkdir -p "$HOME/.copilot/skills"
-ln -s "$HOME/personal/session-info-skill/remind-me-again" \
-  "$HOME/.copilot/skills/remind-me-again"
+ln -s "$PWD/remind-me-again" "$HOME/.copilot/skills/remind-me-again"
 ```
 
-Check for an existing skill directory first; do not replace one blindly. Then
-run `/skills reload` and `/skills info remind-me-again` in Copilot CLI.
+Then run `/skills reload` and `/skills info remind-me-again` in Copilot CLI.
 
 A skill runs only when invoked or selected by the agent; it is not an exit
 hook. For automatic checkpoints, see [automation.md](automation.md).

@@ -14,6 +14,7 @@ Helpers live in `remind-me-again/scripts/`.
 | `retrieval.py` | `retrieve` combines rollup sections and uncovered raw sections, then applies the context limit. |
 | `autosave.py` | `configure` installs settings/hooks; `handle` dispatches events; `checkpoint` writes the session block before recording success. |
 | `launcher.py`, `launcher_guard.py` | Launch temporary project-bound automation and issue/consume per-call MCP proofs. |
+| `copilot-wrapper.sh` | Optionally route the first `--rma=on` argument through the launcher. |
 | `checkpoint_mcp.py`, `setup_mcp.py` | Serve checkpoint tools and manage or migrate recognized MCP registrations. |
 
 Persisted state details:
@@ -42,21 +43,25 @@ python3 build_release.py --version v0.1.0
 ```
 
 This creates `dist/remind-me-again-v0.1.0.zip` and its `.zip.sha256`
-checksum. The ZIP contains only the skill, required helpers, installer, README,
+checksum. The ZIP contains the skill, helpers, installer, README, user guides,
 and license; it excludes tests, local summaries, caches, and Git metadata.
 Existing artifacts are not overwritten.
 
-Publish those two files as assets on a GitHub Release for
-`broffis/remind-me-again` after reviewing and merging the code.
-Building locally does not push, tag, or publish anything. Users can verify a
-download on macOS/Linux with `shasum -a 256 -c <archive>.zip.sha256`.
+The release workflow publishes these assets after the Release Please version PR
+is merged; see [RELEASE_FLOW.md](../RELEASE_FLOW.md). Building locally does not
+push, tag, or publish anything. From the directory containing the downloaded
+archive and checksum, verify them on macOS/Linux (substitute the actual version):
+
+```sh
+shasum -a 256 -c remind-me-again-v0.1.0.zip.sha256
+```
 
 ## Building the npm package
 
 The npm entry point in `bin/remind-me-again.cjs` calls `install.py` with
-argument arrays (no shell interpolation). The package has no npm dependencies
-or install lifecycle scripts. `package.json` explicitly includes the skill
-and Python helpers while excluding tests and local artifacts.
+argument arrays (no shell interpolation). The package has no npm runtime
+dependencies or install lifecycle scripts. `package.json` explicitly includes
+the skill, helpers, and user guides while excluding tests and local artifacts.
 
 ```sh
 npm test
@@ -67,9 +72,13 @@ npm pack
 To try it without publishing, use an isolated installation directory:
 
 ```sh
-npm exec --package=./remind-me-again-<version>.tgz -- \
-  remind-me-again install --skills-dir /path/to/temporary-skills
+VERSION="$(node -p "require('./package.json').version")"
+TMP_SKILLS="$(mktemp -d)"
+npm exec --package="./remind-me-again-$VERSION.tgz" -- \
+  remind-me-again install --skills-dir "$TMP_SKILLS"
 ```
+
+The temporary directory is not automatically deleted.
 
 Publishing is a separate, explicit action requiring npm authorization for the
 `remind-me-again` package. Neither building nor running tests publishes the package.
@@ -78,7 +87,7 @@ intended GitHub Release version.
 
 ## CI/CD and releases
 
-See [RELEASE_FLOW.md](https://github.com/broffis/remind-me-again/blob/main/RELEASE_FLOW.md)
+See [RELEASE_FLOW.md](../RELEASE_FLOW.md)
 for verification, versioning, administrator setup, publishing, and recovery.
 
 ## Requirements and checks

@@ -25,15 +25,18 @@ defaults to off; repo overrides win over global settings.
 
 The guided flow changes one feature at one scope. It explains inheritance and
 the effect of global changes before applying them, then reports the resulting
-effective setting. It does not configure MCP or grant tool permissions.
+effective setting. It does not configure MCP or grant tool permissions. It
+does install a regular hook, which conflicts with the launcher; after changing
+settings for launcher use, follow the
+[launcher migration steps](mcp-setup.md#launcher-managed-automation).
 
 These are skill invocation prompts, not built-in slash commands. Saving and
 review synthesis need the agent; the Python helpers only handle files.
 
 When invoking the skill directly, `/remind-me-again settings` selects the same
-read-only operation. It uses the installed status helper and does not start
-the configuration walkthrough. Update the installed skill and reload it before
-using this new operation.
+read-only operation. It prefers the project-bound MCP settings tool when
+available; otherwise it uses the installed status helper. It does not start
+the configuration walkthrough.
 
 ## Terminal settings inspection
 
@@ -47,8 +50,9 @@ effective values and their sources, plus the checkpoint transport and the
 `remind-me-again` MCP registration paths and configured enabled tools. It checks
 global `mcp-config.json`, project `.mcp.json`, and project `.github/mcp.json`;
 it lists each matching registration without guessing which the client loaded.
-No registration means "not configured"; omitted tools means the client default,
-not a verified set of enabled tools.
+It does not inspect the launcher's temporary plugin, so "not configured" does
+not mean that a launched session lacks its server. Omitted tools means the
+client default, not a verified set of enabled tools.
 
 The command uses the packaged helper, so the skill need not be installed.
 Outside Git it shows global settings only, with shell as the checkpoint
