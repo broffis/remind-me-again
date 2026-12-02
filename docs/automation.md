@@ -3,6 +3,9 @@
 Back to the [README](../README.md). Both features are **off by default** and
 enabled only by the commands below. For the optional narrower-permission
 transport, see [mcp-setup.md](mcp-setup.md).
+The optional [launcher](mcp-setup.md#launcher-managed-automation) loads
+project-bound hooks from repository subdirectories and requires MCP transport
+when autosave is enabled. Its migration and isolation prerequisites apply.
 
 All commands use the installed helper:
 

@@ -81,6 +81,53 @@ class AutosaveTests(unittest.TestCase):
         self.assertEqual(autosave.read_state(self.cwd, SESSION)["session_date"],
                          autosave.event_date(payload))
 
+    def test_launcher_hook_rechecks_mcp_transport_on_every_event(self):
+        self.enable()
+        command = [
+            sys.executable, "-B", str(Path(autosave.__file__)), "hook",
+            "sessionStart", "--expected-project", str(self.repo), "--require-mcp",
+        ]
+        env = dict(os.environ, HOME=str(self.home))
+        payload = dict(self.base, source="startup")
+        result = subprocess.run(
+            command, input=json.dumps(payload), env=env, text=True, capture_output=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MCP", result.stderr)
+        self.assertFalse(autosave.state_path(self.cwd, SESSION).exists())
+        autosave.configure_transport(self.cwd, "mcp")
+        result = subprocess.run(
+            command, input=json.dumps(payload), env=env, text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        before = autosave.state_path(self.cwd, SESSION).read_bytes()
+        autosave.configure_transport(self.cwd, "shell")
+        command[command.index("sessionStart")] = "userPromptSubmitted"
+        result = subprocess.run(
+            command, input=json.dumps(dict(self.base, prompt="New turn.")),
+            env=env, text=True, capture_output=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MCP", result.stderr)
+        self.assertEqual(autosave.state_path(self.cwd, SESSION).read_bytes(), before)
+
+    def test_inherited_launcher_project_guards_legacy_hook_after_cwd_change(self):
+        other = self.home / "other"
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        autosave.configure("repo", "on", other)
+        env = dict(os.environ, HOME=str(self.home),
+                   REMIND_ME_AGAIN_LAUNCH_PROJECT=str(self.repo))
+        command = [
+            sys.executable, "-B", str(Path(autosave.__file__)), "hook", "sessionStart",
+        ]
+        payload = dict(self.base, cwd=str(other), source="startup")
+        result = subprocess.run(
+            command, input=json.dumps(payload), env=env, text=True, capture_output=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("project", result.stderr.lower())
+        self.assertFalse((other / ".remind-me-again").exists())
+
     def test_launcher_pre_mcp_hook_only_proves_calls_in_its_project(self):
         import launcher_guard
 

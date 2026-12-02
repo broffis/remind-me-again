@@ -310,21 +310,21 @@ class SetupMCPTests(unittest.TestCase):
         self.assertIn(str(mcp), output.getvalue())
         self.assertTrue(project_hook.exists())
 
-        with patch.object(sys, "argv", args), redirect_stdout(io.StringIO()), \
+        launcher = Path(setup_mcp.__file__).resolve().parents[1] / "scripts/launcher.py"
+        real_is_file = Path.is_file
+
+        def launcher_missing(path):
+            return path != launcher and real_is_file(path)
+
+        with patch.object(Path, "is_file", launcher_missing), \
+                patch.object(sys, "argv", args), redirect_stdout(io.StringIO()), \
                 redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit) as result:
             setup_mcp.main()
         self.assertEqual(result.exception.code, 1)
         self.assertIn("launcher is not installed", error.getvalue())
         self.assertTrue(mcp.exists())
 
-        launcher = Path(setup_mcp.__file__).resolve().parents[1] / "scripts/launcher.py"
-        real_is_file = Path.is_file
-
-        def launcher_installed(path):
-            return path == launcher or real_is_file(path)
-
-        with patch.object(Path, "is_file", launcher_installed), \
-                patch.object(sys, "argv", args + ["--global"]), \
+        with patch.object(sys, "argv", args + ["--global"]), \
                 redirect_stdout(io.StringIO()) as output:
             setup_mcp.main()
         self.assertIn("affects all projects", output.getvalue())

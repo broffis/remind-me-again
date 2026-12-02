@@ -13,6 +13,8 @@ Helpers live in `remind-me-again/scripts/`.
 | `rollup.py` | `prepare` reads rollup history and uncovered raw session blocks; `save` checks that snapshot, renders Markdown, and replaces the file atomically. |
 | `retrieval.py` | `retrieve` combines rollup sections and uncovered raw sections, then applies the context limit. |
 | `autosave.py` | `configure` installs settings/hooks; `handle` dispatches events; `checkpoint` writes the session block before recording success. |
+| `launcher.py`, `launcher_guard.py` | Launch temporary project-bound automation and issue/consume per-call MCP proofs. |
+| `checkpoint_mcp.py`, `setup_mcp.py` | Serve checkpoint tools and manage or migrate recognized MCP registrations. |
 
 Persisted state details:
 

@@ -45,6 +45,8 @@ python3 install.py
 
 Then in Copilot CLI run `/skills reload` and `/skills info remind-me-again`.
 Autosave and autoread stay off unless you enable them.
+For project-bound automation from repository subdirectories, see the
+[launcher and migration guide](docs/mcp-setup.md#launcher-managed-automation).
 
 | Prompt                                         | Result                                                  |
 | ---------------------------------------------- | ------------------------------------------------------- |

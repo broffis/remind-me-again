@@ -570,6 +570,7 @@ def main():
     hook.add_argument("event", choices=(*EVENTS, "preMcpToolCall"))
     hook.add_argument("--expected-project")
     hook.add_argument("--proof-directory")
+    hook.add_argument("--require-mcp", action="store_true")
     for name in ("initialize", "checkpoint"):
         command = commands.add_parser(name)
         command.add_argument("--cwd", required=True)
@@ -594,6 +595,9 @@ def main():
             print(configure_storage(args.cwd, args.path))
         elif args.command == "hook":
             payload = json.load(sys.stdin)
+            bound_project = os.environ.get("REMIND_ME_AGAIN_LAUNCH_PROJECT")
+            if bound_project is not None:
+                require_project(payload["cwd"], bound_project)
             if args.event == "preMcpToolCall":
                 from launcher_guard import PROOF_KEY, SERVER, issue
 
@@ -609,8 +613,15 @@ def main():
                     print("{}")
             elif args.expected_project is not None:
                 require_project(payload["cwd"], args.expected_project)
+                if (
+                    args.require_mcp and enabled(payload["cwd"])
+                    and checkpoint_transport(payload["cwd"]) != "mcp"
+                ):
+                    raise ValueError("Launcher autosave requires MCP checkpoint transport.")
                 print(json.dumps(handle(args.event, payload)))
             else:
+                if args.require_mcp:
+                    raise ValueError("Launcher transport guard requires an expected project.")
                 print(json.dumps(handle(args.event, payload)))
         elif args.command == "initialize":
             initialize(args.cwd, args.session_id, args.session_date)

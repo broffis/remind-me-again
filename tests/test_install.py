@@ -61,6 +61,33 @@ class InstallTests(unittest.TestCase):
         installer.install(ROOT, self.skills, update=True)
         self.assertTrue(helper.is_file())
 
+    def test_update_accepts_previous_install_without_launcher(self):
+        destination = installer.install(ROOT, self.skills)
+        helper = destination / "scripts/launcher.py"
+        helper.unlink()
+        manifest_path = destination / installer.MANIFEST
+        manifest = json.loads(manifest_path.read_text())
+        del manifest["files"]["scripts/launcher.py"]
+        manifest_path.write_text(json.dumps(manifest))
+        installer.install(ROOT, self.skills, update=True)
+        self.assertTrue(helper.is_file())
+
+    def test_update_accepts_install_before_all_optional_helpers(self):
+        destination = installer.install(ROOT, self.skills)
+        manifest_path = destination / installer.MANIFEST
+        manifest = json.loads(manifest_path.read_text())
+        for name in (
+            "scripts/migrate_storage.py", "scripts/launcher_guard.py",
+            "scripts/launcher.py",
+        ):
+            (destination / name).unlink()
+            del manifest["files"][name]
+        manifest_path.write_text(json.dumps(manifest))
+        installer.install(ROOT, self.skills, update=True)
+        self.assertTrue((destination / "scripts/launcher.py").is_file())
+        self.assertTrue((destination / "scripts/launcher_guard.py").is_file())
+        self.assertTrue((destination / "scripts/migrate_storage.py").is_file())
+
     def test_update_accepts_older_install_without_either_helper(self):
         destination = installer.install(ROOT, self.skills)
         manifest_path = destination / installer.MANIFEST

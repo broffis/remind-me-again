@@ -24,6 +24,7 @@ PAYLOAD = [
     "scripts/migrate_storage.py",
     "scripts/checkpoint_mcp.py",
     "scripts/launcher_guard.py",
+    "scripts/launcher.py",
     "scripts/setup_mcp.py",
 ]
 
@@ -49,6 +50,11 @@ def check_managed_install(destination):
             set(PAYLOAD), set(PAYLOAD) - {"scripts/migrate_storage.py"},
             set(PAYLOAD) - {"scripts/launcher_guard.py"},
             set(PAYLOAD) - {"scripts/launcher_guard.py", "scripts/migrate_storage.py"},
+            set(PAYLOAD) - {"scripts/launcher.py"},
+            set(PAYLOAD) - {"scripts/launcher.py", "scripts/launcher_guard.py"},
+            set(PAYLOAD) - {
+                "scripts/launcher.py", "scripts/launcher_guard.py", "scripts/migrate_storage.py",
+            },
         )
     ):
         raise ValueError("Existing skill has an invalid managed-install manifest.")
