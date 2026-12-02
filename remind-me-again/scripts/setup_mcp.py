@@ -145,21 +145,36 @@ def owned_server_args(server, installation, path):
     return args
 
 
-def plan_removal(cwd, installation, global_cleanup=False):
+def plan_removal(cwd, installation, global_cleanup=False, launcher_migration=False):
     """Validate all targeted configuration before removing any of it."""
     cwd = Path(cwd).expanduser().resolve(strict=True)
     installation = Path(installation).resolve()
     root = repository(cwd)
     changes = []
 
+    def migration_path(path, base):
+        if launcher_migration:
+            current = path
+            while current != base:
+                regular_path(current)
+                current = current.parent
+            regular_path(base)
+
     def remove_server(path, project):
+        migration_path(path, project if project is not None else copilot_home())
         config = existing_object(path)
         servers = config.get("mcpServers", config)
         if not isinstance(servers, dict):
             raise ValueError(f"Expected an MCP server map: {path}")
         if SERVER not in servers:
             return
-        args = owned_server_args(servers[SERVER], installation, path)
+        server = servers[SERVER]
+        args = owned_server_args(server, installation, path)
+        if launcher_migration and (
+            server.get("command") != sys.executable
+            or server.get("env") != {"COPILOT_HOME": str(copilot_home().resolve())}
+        ):
+            raise ValueError(f"Refusing to remove an unrecognized MCP server: {path}")
         if project is not None and repository(Path(args[3])) != project:
             raise ValueError(f"MCP server is bound to another project: {path}")
         del servers[SERVER]
@@ -167,7 +182,8 @@ def plan_removal(cwd, installation, global_cleanup=False):
             del config["mcpServers"]
         changes.append((path, config or None))
 
-    def remove_hooks(path):
+    def remove_hooks(path, base):
+        migration_path(path, base)
         regular_path(path)
         if not path.exists():
             return
@@ -183,22 +199,37 @@ def plan_removal(cwd, installation, global_cleanup=False):
                 raise ValueError(f"Invalid hook entries: {path}")
             remaining = []
             for entry in entries:
-                if (
+                owned = (
                     isinstance(entry, dict)
                     and entry.get("args") == [script, "hook", event]
                     and entry.get("type") == "command"
                     and isinstance(entry.get("exec"), str)
                     and entry.get("timeoutSec") == 10
                     and not set(entry) - {"type", "exec", "args", "timeoutSec"}
-                ):
+                )
+                if owned:
                     changed = True
                 else:
+                    if launcher_migration and isinstance(entry, dict):
+                        args = entry.get("args")
+                        values = [entry.get("command"), entry.get("exec")]
+                        if isinstance(args, list):
+                            values.extend(args)
+                        if any(
+                            isinstance(value, str) and (
+                                script in value
+                                or "remind-me-again/scripts/autosave.py" in value
+                            ) for value in values
+                        ):
+                            raise ValueError(f"Refusing to remove an unrecognized hook: {path}")
                     remaining.append(entry)
             if entries and not remaining:
                 del hooks[event]
             elif remaining:
                 hooks[event] = remaining
         if not changed:
+            if launcher_migration:
+                return
             raise ValueError(f"Refusing to remove an unrecognized hook: {path}")
         if not hooks:
             del config["hooks"]
@@ -215,11 +246,7 @@ def plan_removal(cwd, installation, global_cleanup=False):
         if config != original:
             changes.append((path, None if config == {"version": 1} else config))
 
-    if root is not None:
-        remove_server(root / ".mcp.json", root)
-        remove_server(root / ".github/mcp.json", root)
-        remove_hooks(root / ".github/hooks/session-info.json")
-        remove_settings(root / ".github/session-info.json")
+    def remove_permissions():
         permissions_path = copilot_home() / "permissions-config.json"
         if not permissions_path.exists() and permissions_path.with_suffix("").exists():
             raise ValueError("Legacy permissions-config exists; migrate it in Copilot first.")
@@ -242,11 +269,26 @@ def plan_removal(cwd, installation, global_cleanup=False):
         if remaining != approvals:
             location["tool_approvals"] = remaining
             changes.append((permissions_path, permissions))
+
+    if root is not None:
+        remove_server(root / ".mcp.json", root)
+        remove_server(root / ".github/mcp.json", root)
+        remove_hooks(root / ".github/hooks/session-info.json", root)
+        if not launcher_migration:
+            remove_settings(root / ".github/session-info.json")
+            remove_permissions()
     if global_cleanup:
         remove_server(copilot_home() / "mcp-config.json", None)
-        remove_hooks(copilot_home() / "hooks/session-info.json")
-        remove_settings(copilot_home() / "session-info-settings.json")
+        remove_hooks(copilot_home() / "hooks/session-info.json", copilot_home())
+        if not launcher_migration:
+            remove_settings(copilot_home() / "session-info-settings.json")
     return changes
+
+
+def plan_launcher_migration(cwd, installation, global_cleanup=False):
+    if repository(cwd) is None:
+        raise ValueError("Launcher migration requires a Git repository.")
+    return plan_removal(cwd, installation, global_cleanup, launcher_migration=True)
 
 
 def remove_setup(changes):
@@ -268,14 +310,51 @@ def remove_setup(changes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cwd", type=Path, default=Path.cwd())
-    parser.add_argument(
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument(
         "--approve", action="store_true",
         help="Explicitly persist this repository's checkpoint lookup/save and settings approvals. "
              "Close Copilot sessions first; no shell or Python approval is granted.",
     )
+    action.add_argument(
+        "--migrate-launcher", action="store_true",
+        help="Remove recognized hook and MCP registrations, preserving settings and approvals.",
+    )
+    parser.add_argument(
+        "--global", dest="global_cleanup", action="store_true",
+        help="Also migrate global registrations; affects all projects.",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Validate without writing.")
     args = parser.parse_args()
+    if args.global_cleanup and not args.migrate_launcher:
+        parser.error("--global requires --migrate-launcher.")
     try:
+        if args.migrate_launcher:
+            installation = Path(__file__).resolve().parents[1]
+            changes = plan_launcher_migration(args.cwd, installation, args.global_cleanup)
+            print("Close affected Copilot sessions before applying migration.")
+            print(
+                "Removing these registrations can disable autosave, autoread, and MCP "
+                "in normal Copilot sessions."
+            )
+            if args.global_cleanup:
+                print("Global migration affects all projects.")
+            else:
+                print("Global registrations remain active; migrate them separately if needed.")
+            if not args.dry_run and changes:
+                launcher = regular_path(installation / "scripts/launcher.py")
+                if not launcher.is_file():
+                    raise ValueError("The launcher is not installed; migration would disable automation.")
+                remove_setup(changes)
+            print(
+                ("Would remove/update" if args.dry_run else "Removed/updated") + ":\n"
+                + ("\n".join(
+                    f"{'remove' if value is None else 'update'} {path}"
+                    for path, value in changes
+                ) or "(nothing)")
+            )
+            print("Settings, approvals, and saved summaries are preserved.")
+            return
         paths = setup(args.cwd, args.approve, args.dry_run)
         print(("Would update" if args.dry_run else "Updated") + ":\n" + "\n".join(paths))
         if args.approve:
@@ -285,7 +364,8 @@ def main():
         print("Restart Copilot from the configured working directory to load the setup.")
         print("Keep .mcp.json and .github/session-info.json local: they contain personal paths/settings.")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        parser.exit(1, f"Cannot set up MCP autosave: {error}\n")
+        operation = "migrate launcher configuration" if args.migrate_launcher else "set up MCP autosave"
+        parser.exit(1, f"Cannot {operation}: {error}\n")
 
 
 if __name__ == "__main__":

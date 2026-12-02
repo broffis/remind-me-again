@@ -180,6 +180,188 @@ class CheckpointMCPTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "disabled"):
             checkpoint_mcp.call_tool(self.cwd, params)
 
+    def test_identical_turns_in_different_projects_reject_cross_project_token(self):
+        other = self.home / "other"
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        for cwd in (self.cwd, other):
+            autosave.configure("repo", "on", cwd)
+            payload = {"sessionId": SESSION, "cwd": str(cwd), "timestamp": START}
+            autosave.handle("sessionStart", dict(payload, source="startup"))
+            autosave.handle("userPromptSubmitted", dict(payload, prompt="Same turn."))
+            autosave.handle("agentStop", dict(payload, stop_hook_active=False))
+
+        first_token = autosave.read_state(self.cwd, SESSION)["turn"]
+        second_token = autosave.read_state(other, SESSION)["turn"]
+        arguments = {
+            "session_id": SESSION, "token": first_token, "summary": "First project.",
+        }
+        with self.assertRaisesRegex(ValueError, "stale"):
+            checkpoint_mcp.call_tool(
+                other, {"name": "save_checkpoint", "arguments": arguments}
+            )
+        self.assertIsNone(autosave.read_state(other, SESSION)["saved"])
+        arguments.update(token=second_token, summary="Second project.")
+        result = checkpoint_mcp.call_tool(
+            other, {"name": "save_checkpoint", "arguments": arguments}
+        )
+        content = Path(result["content"][0]["text"]).read_text()
+        self.assertIn("Second project.", content)
+        self.assertNotIn("First project.", content)
+
+    def test_duplicate_turn_from_repository_subdirectory_keeps_token(self):
+        self.enable()
+        self.start()
+        self.prompt()
+        token = autosave.read_state(self.cwd, SESSION)["turn"]
+        self.event("userPromptSubmitted", cwd=str(self.repo),
+                   prompt="Implement the change.", timestamp=START + 1)
+        self.assertEqual(autosave.read_state(self.cwd, SESSION)["turn"], token)
+
+    def test_launcher_writer_rejects_a_different_project_before_initialization(self):
+        other = self.home / "other"
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        initialize = json.dumps({
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18"},
+        }) + "\n"
+        command = [
+            sys.executable, "-B", str(Path(checkpoint_mcp.__file__)),
+            "--cwd", str(other), "--expected-project", str(self.repo),
+        ]
+        result = subprocess.run(
+            command, input=initialize, text=True, capture_output=True,
+            env=dict(os.environ, HOME=str(self.home)),
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("project", result.stderr.lower())
+        self.assertFalse((other / ".remind-me-again").exists())
+
+        command[command.index(str(other))] = str(self.cwd)
+        result = subprocess.run(
+            command, input=initialize, text=True, capture_output=True,
+            env=dict(os.environ, HOME=str(self.home)),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["id"], 1)
+
+    def test_launcher_proof_is_bound_to_call_and_consumed_once(self):
+        import launcher_guard
+
+        proof_dir = self.home / "proofs"
+        proof_dir.mkdir()
+        payload = {
+            "cwd": str(self.cwd), "sessionId": SESSION, "toolCallId": "call-1",
+            "serverName": "remind-me-again", "toolName": "get_checkpoint_context",
+            "arguments": {"session_id": SESSION}, "_meta": {},
+        }
+        params = {
+            "name": "get_checkpoint_context",
+            "arguments": {"session_id": SESSION},
+            "_meta": {"com.github.copilot/toolCallId": "call-1"},
+        }
+        nonce = launcher_guard.issue(proof_dir, self.repo, payload)
+        params["_meta"]["com.remind-me-again/proof"] = nonce
+        with self.assertRaisesRegex(ValueError, "proof"):
+            launcher_guard.consume(
+                proof_dir, SESSION,
+                dict(params, arguments={"session_id": "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"}),
+            )
+        with self.assertRaisesRegex(ValueError, "proof"):
+            launcher_guard.consume(proof_dir, SESSION, params)
+        params["_meta"]["com.remind-me-again/proof"] = launcher_guard.issue(
+            proof_dir, self.repo, payload
+        )
+        launcher_guard.consume(proof_dir, SESSION, params)
+        with self.assertRaisesRegex(ValueError, "proof"):
+            launcher_guard.consume(proof_dir, SESSION, params)
+
+    def test_launcher_writer_requires_one_proof_for_each_tool_call(self):
+        import launcher_guard
+
+        proof_dir = self.home / "proofs"
+        proof_dir.mkdir()
+        nonce = launcher_guard.issue(proof_dir, self.repo, {
+            "cwd": str(self.cwd), "sessionId": SESSION, "toolCallId": "call-1",
+            "serverName": "remind-me-again", "toolName": "get_settings",
+            "arguments": {}, "_meta": {},
+        })
+        call = {
+            "name": "get_settings", "arguments": {},
+            "_meta": {"com.github.copilot/toolCallId": "call-1",
+                      "com.remind-me-again/proof": nonce},
+        }
+        messages = [
+            {"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+            {"id": 2, "method": "tools/call", "params": call},
+            {"id": 3, "method": "tools/call", "params": call},
+            {"id": 4, "method": "tools/call", "params": {"name": "get_settings"}},
+        ]
+        result = subprocess.run(
+            [sys.executable, "-B", str(Path(checkpoint_mcp.__file__)),
+             "--cwd", str(self.cwd), "--expected-project", str(self.repo),
+             "--proof-directory", str(proof_dir)],
+            input="".join(json.dumps(dict(message, jsonrpc="2.0")) + "\n"
+                          for message in messages),
+            env=dict(os.environ, HOME=str(self.home), COPILOT_AGENT_SESSION_ID=SESSION),
+            text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        responses = [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertIn("content", responses[1]["result"])
+        self.assertTrue(responses[2]["result"]["isError"])
+        self.assertTrue(responses[3]["result"]["isError"])
+        self.assertIn("proof", responses[2]["result"]["content"][0]["text"].lower())
+
+    def test_denied_call_cannot_reuse_proof_after_project_change(self):
+        import launcher_guard
+
+        other = self.home / "other"
+        subprocess.run(["git", "init", "-q", str(other)], check=True)
+        proofs = self.home / "proofs"
+        proofs.mkdir()
+        payload = {
+            "cwd": str(self.cwd), "sessionId": SESSION, "toolCallId": "reused-id",
+            "serverName": "remind-me-again", "toolName": "get_settings",
+            "arguments": {}, "_meta": {},
+        }
+        nonce = launcher_guard.issue(proofs, self.repo, payload)
+        with self.assertRaisesRegex(ValueError, "project"):
+            launcher_guard.issue(proofs, self.repo, dict(payload, cwd=str(other)))
+        with self.assertRaisesRegex(ValueError, "proof"):
+            launcher_guard.consume(proofs, SESSION, {
+                "name": "get_settings", "arguments": {},
+                "_meta": {"com.github.copilot/toolCallId": "reused-id"},
+            })
+        self.assertIsNotNone(nonce)
+
+    def test_launcher_proof_rejects_mismatched_call_identity(self):
+        import launcher_guard
+
+        proof_dir = self.home / "proofs"
+        proof_dir.mkdir()
+        payload = {
+            "cwd": str(self.cwd), "sessionId": SESSION, "toolCallId": "call-1",
+            "serverName": "remind-me-again", "toolName": "get_settings",
+            "arguments": {}, "_meta": {},
+        }
+        cases = [
+            ("aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", "call-1", "get_settings"),
+            (SESSION, "call-2", "get_settings"),
+            (SESSION, "call-1", "save_checkpoint"),
+        ]
+        for session_id, call_id, name in cases:
+            with self.subTest(session_id=session_id, call_id=call_id, name=name):
+                nonce = launcher_guard.issue(proof_dir, self.repo, payload)
+                params = {
+                    "name": name, "arguments": {},
+                    "_meta": {"com.github.copilot/toolCallId": call_id,
+                              "com.remind-me-again/proof": nonce},
+                }
+                with self.assertRaisesRegex(ValueError, "proof"):
+                    launcher_guard.consume(proof_dir, session_id, params)
+                self.assertEqual(list(proof_dir.iterdir()), [])
+
     def test_protocol_errors_and_tool_errors_are_visible(self):
         source = io.StringIO(
             'invalid json\n'

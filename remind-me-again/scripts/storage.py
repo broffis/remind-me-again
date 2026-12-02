@@ -26,6 +26,15 @@ def repository(cwd):
     return None
 
 
+def require_project(cwd, expected):
+    """Reject a launcher invocation that resolved to a different project."""
+    root = repository(cwd)
+    expected = Path(expected).expanduser().resolve(strict=True)
+    if root is None or root != expected:
+        raise ValueError("Session directory does not match the launcher's project.")
+    return root
+
+
 def project_directory(cwd):
     """Return the working directory and its configured session storage."""
     working_directory = Path(cwd).expanduser().resolve(strict=True)

@@ -14,7 +14,7 @@ import tempfile
 from uuid import UUID
 
 from save_summary import save_summary
-from storage import prepare_storage, project_directory, repository, validate_date
+from storage import prepare_storage, project_directory, repository, require_project, validate_date
 
 
 EVENTS = ("sessionStart", "userPromptSubmitted", "agentStop", "sessionEnd")
@@ -353,12 +353,13 @@ def event_date(payload):
 
 
 def prompt_token(payload):
-    """Identify a submitted turn without persisting its prompt text."""
+    """Identify a submitted turn and its storage without persisting prompt text."""
     event_date(payload)
     if not isinstance(payload["prompt"], str):
         raise ValueError("Hook prompt must be a string.")
+    _, project = project_directory(payload["cwd"])
     identity = json.dumps(
-        [payload["sessionId"], payload["timestamp"], payload["prompt"]],
+        [str(project), payload["sessionId"], payload["timestamp"], payload["prompt"]],
         ensure_ascii=True,
     )
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
@@ -566,7 +567,9 @@ def main():
     storage.add_argument("--cwd", required=True)
     storage.add_argument("--path", required=True)
     hook = commands.add_parser("hook")
-    hook.add_argument("event", choices=EVENTS)
+    hook.add_argument("event", choices=(*EVENTS, "preMcpToolCall"))
+    hook.add_argument("--expected-project")
+    hook.add_argument("--proof-directory")
     for name in ("initialize", "checkpoint"):
         command = commands.add_parser(name)
         command.add_argument("--cwd", required=True)
@@ -590,7 +593,25 @@ def main():
         elif args.command == "configure-storage":
             print(configure_storage(args.cwd, args.path))
         elif args.command == "hook":
-            print(json.dumps(handle(args.event, json.load(sys.stdin))))
+            payload = json.load(sys.stdin)
+            if args.event == "preMcpToolCall":
+                from launcher_guard import PROOF_KEY, SERVER, issue
+
+                if args.expected_project is None or args.proof_directory is None:
+                    raise ValueError("Launcher proof hook requires its project and proof directory.")
+                if payload["serverName"] == SERVER:
+                    meta = payload["_meta"]
+                    if not isinstance(meta, dict):
+                        raise ValueError("Invalid MCP hook metadata.")
+                    nonce = issue(args.proof_directory, args.expected_project, payload)
+                    print(json.dumps({"metaToUse": dict(meta, **{PROOF_KEY: nonce})}))
+                else:
+                    print("{}")
+            elif args.expected_project is not None:
+                require_project(payload["cwd"], args.expected_project)
+                print(json.dumps(handle(args.event, payload)))
+            else:
+                print(json.dumps(handle(args.event, payload)))
         elif args.command == "initialize":
             initialize(args.cwd, args.session_id, args.session_date)
             print("Initialized autosave session date.")

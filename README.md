@@ -28,7 +28,7 @@ You can choose an absolute storage directory per repository. Outside Git, set
 
 ## Quick start
 
-Requires **Python 3.9+ on macOS or Linux** and Copilot CLI. With Node.js 18+,
+Requires **Python 3.9+ on macOS or Linux** and Copilot CLI. With Node.js 22+,
 install using:
 
 ```sh

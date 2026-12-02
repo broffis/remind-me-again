@@ -7,3 +7,6 @@ node_modules/
 .coverage
 .coverage.*
 coverage/
+/.github/hooks/session-info.json
+/.github/session-info.json
+/.mcp.json

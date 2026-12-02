@@ -87,6 +87,21 @@ to your Python and skill install, so keep these files local (for example via
 `.git/info/exclude`) rather than committing them for a team. Unrelated hook
 files are left alone; a conflicting hook at the same filename is rejected.
 
+In a checkout of this repository, these two files and `.mcp.json` are ignored.
+Other repositories must configure their own Git exclusions; setup does not
+automatically hide their files or remove tracked files.
+
+### Updating an existing checkout of this repository
+
+The change that stops tracking these files can remove unchanged tracked copies
+when you update your checkout; local modifications can instead block the update.
+Close Copilot before updating. Back up `.github/hooks/session-info.json`,
+`.github/session-info.json`, and `.mcp.json` outside the checkout, and verify
+the backups. If Git refuses the update because a tracked file is modified,
+restore that file to its committed version only after verifying its backup.
+After updating, restore the backups to their original paths. If a file does not
+exist, skip it. Saved summaries and Copilot approvals are not affected.
+
 **Global setup** writes `~/.copilot/hooks/session-info.json` and
 `~/.copilot/session-info-settings.json` (under `COPILOT_HOME` if set).
 Summary storage is configured separately; see

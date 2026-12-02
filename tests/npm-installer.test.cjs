@@ -23,12 +23,72 @@ test('help and invalid arguments do not invoke Python', () => {
     ['install', '--cwd', '/tmp/project'], ['update', '--cwd', '/tmp/project'],
     ['setup-mcp', '--cwd'], ['setup-mcp', '--approve', '--approve'],
     ['setup-mcp', '--unknown'],
+    ['migrate-launcher', '--approve'], ['migrate-launcher', '--global', '--global'],
+    ['migrate-launcher', '--cwd'],
     ['settings', '--approve'], ['settings', '--skills-dir', '/tmp/skills'],
     ['settings', '--cwd'], ['settings', '--cwd', 'one', '--cwd', 'two'],
   ]) {
     const result = run(args, { env });
     assert.equal(result.status, 2);
     assert.match(result.stderr, /Usage:/);
+  }
+});
+
+test('launcher migration previews safely and only runs with a launcher installed', () => {
+  const temporary = mkdtempSync(path.join(tmpdir(), 'remind-me-again-migrate-'));
+  try {
+    const skills = path.join(temporary, 'skills');
+    const repo = path.join(temporary, 'project');
+    const env = { ...process.env, HOME: temporary, COPILOT_HOME: path.join(temporary, '.copilot') };
+    assert.equal(run(['migrate-launcher', '--skills-dir', skills], { env }).status, 1);
+    assert.equal(run(['install', '--skills-dir', skills], { env }).status, 0);
+    assert.equal(spawnSync('git', ['init', '-q', repo]).status, 0);
+    const options = ['--skills-dir', skills, '--cwd', repo];
+    const setup = run(['setup-mcp', ...options, '--approve'], { env });
+    assert.equal(setup.status, 0, setup.stderr);
+    const globalSetup = spawnSync('python3', [
+      '-B', path.join(skills, 'remind-me-again/scripts/autosave.py'),
+      'configure', '--scope', 'global', '--mode', 'on', '--cwd', repo,
+    ], { env, encoding: 'utf8' });
+    assert.equal(globalSetup.status, 0, globalSetup.stderr);
+    const globalHook = path.join(temporary, '.copilot/hooks/session-info.json');
+    const globalSettings = path.join(temporary, '.copilot/session-info-settings.json');
+    const globalBefore = readFileSync(globalSettings, 'utf8');
+    const mcp = path.join(repo, '.mcp.json');
+    const hook = path.join(repo, '.github/hooks/session-info.json');
+    const settings = path.join(repo, '.github/session-info.json');
+    const permissions = path.join(temporary, '.copilot/permissions-config.json');
+    const before = [mcp, hook, settings, permissions].map((file) => readFileSync(file, 'utf8'));
+    const preview = run(['migrate-launcher', ...options, '--dry-run'], { env });
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.match(preview.stdout, /Would remove\/update/);
+    assert.deepEqual([mcp, hook, settings, permissions].map((file) => readFileSync(file, 'utf8')), before);
+
+    const blocked = run(['migrate-launcher', ...options], { env });
+    assert.equal(blocked.status, 1);
+    assert.match(blocked.stderr, /launcher.*not.*installed/i);
+    assert.deepEqual([mcp, hook, settings, permissions].map((file) => readFileSync(file, 'utf8')), before);
+
+    writeFileSync(path.join(skills, 'remind-me-again/scripts/launcher.py'), '# future launcher\n');
+    const migrated = run(['migrate-launcher', ...options], { env });
+    assert.equal(migrated.status, 0, migrated.stderr);
+    assert.equal(existsSync(mcp), false);
+    assert.equal(existsSync(hook), false);
+    assert.equal(readFileSync(settings, 'utf8'), before[2]);
+    assert.equal(readFileSync(permissions, 'utf8'), before[3]);
+    assert.equal(existsSync(globalHook), true);
+    const repeated = run(['migrate-launcher', ...options], { env });
+    assert.equal(repeated.status, 0, repeated.stderr);
+    const globalPreview = run(['migrate-launcher', ...options, '--global', '--dry-run'], { env });
+    assert.equal(globalPreview.status, 0, globalPreview.stderr);
+    assert.match(globalPreview.stdout, /affects all projects/);
+    assert.equal(existsSync(globalHook), true);
+    const globalMigration = run(['migrate-launcher', ...options, '--global'], { env });
+    assert.equal(globalMigration.status, 0, globalMigration.stderr);
+    assert.equal(existsSync(globalHook), false);
+    assert.equal(readFileSync(globalSettings, 'utf8'), globalBefore);
+  } finally {
+    rmSync(temporary, { recursive: true });
   }
 });
 

@@ -56,6 +56,33 @@ To revoke, use Copilot's permission controls, or with Copilot closed remove only
 the matching approvals from this repo's entry. Uninstall also removes them
 (see [installation.md](installation.md#uninstall)).
 
+## Preview migration to launcher-managed automation
+
+The launcher is not available yet. Migration can be previewed, but applying it
+is blocked until the launcher is installed so it cannot disable your existing
+automation prematurely. Update the installed skill, then preview with:
+
+```sh
+remind-me-again migrate-launcher --cwd "$PWD" --dry-run
+# or use the installed helper directly
+python3 "$HOME/.copilot/skills/remind-me-again/scripts/setup_mcp.py" \
+  --migrate-launcher --cwd "$PWD" --dry-run
+```
+
+Once the launcher is available, close Copilot and omit `--dry-run` to apply
+the migration. It removes recognized project hooks and MCP registrations,
+preserves unrelated entries, settings, approvals, and saved summaries, and
+refuses unrecognized or modified managed definitions. Re-running it is safe.
+After migration, normal Copilot sessions may no longer run autosave or
+autoread or have the MCP writer; use the launcher instead. Settings may still
+show enabled because migration intentionally preserves them.
+
+Global registrations remain active unless `--global` is explicitly supplied.
+Migrating them affects **all projects**, including ordinary sessions outside
+the current repository. Preview global changes and close all affected Copilot
+sessions first. A remaining global hook can still run after a directory change,
+so project-only migration does not by itself guarantee launcher isolation.
+
 ## Manual setup
 
 1. In Copilot, run `/mcp add` with name **remind-me-again**, type **STDIO**, and command:
