@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0](https://github.com/broffis/remind-me-again/compare/v0.7.0...v0.8.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* the npm entry point requires Node.js 22 or newer.
+
+### Features
+
+* isolate project automation and add guarded launcher ([#32](https://github.com/broffis/remind-me-again/issues/32)) ([43fb800](https://github.com/broffis/remind-me-again/commit/43fb800cf5c834179ee464fff9b5da50e474464a))
+
 ## [0.7.0](https://github.com/broffis/remind-me-again/compare/v0.6.0...v0.7.0) (2026-12-01)
 
 
