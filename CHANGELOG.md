@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/broffis/remind-me-again/compare/v0.8.0...v0.9.0) (2026-12-02)
+
+
+### Features
+
+* add opt-in Copilot launcher shortcut ([#34](https://github.com/broffis/remind-me-again/issues/34)) ([236aa36](https://github.com/broffis/remind-me-again/commit/236aa36975fa375fd220c7466d1ecd8edf991468))
+
 ## [0.8.0](https://github.com/broffis/remind-me-again/compare/v0.7.0...v0.8.0) (2026-12-02)
 
 
