@@ -99,7 +99,16 @@ write. Change only the selected feature/scope. Do not register MCP, change
 transport, grant approvals, or initialize session state as part of this flow;
 those remain separate operations.
 
-For an explicit request to set up project MCP autosave, run the installed
+`configure` also installs a regular hook, which conflicts with the project
+launcher. If the user uses or intends to use the launcher, explain that the
+affected sessions must be closed and the hook migrated before launching again.
+Global hooks affect all projects. Do not silently migrate or remove them.
+
+For an explicit request to set up project MCP autosave, first explain that
+persistent setup conflicts with the temporary launcher plugin. If the user
+wants launcher setup, do not register persistent hooks or a server; refer them
+to https://github.com/broffis/remind-me-again/blob/main/docs/mcp-setup.md#launcher-managed-automation.
+Otherwise, run the installed
 `scripts/setup_mcp.py --cwd <user-working-directory>`. This registers the writer,
 installs hooks, enables repo autosave, and selects MCP transport. Add `--approve`
 only when the user explicitly requests persistent approvals for the checkpoint

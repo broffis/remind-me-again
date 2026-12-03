@@ -44,11 +44,18 @@ python3 install.py
 ```
 
 Then in Copilot CLI run `/skills reload` and `/skills info remind-me-again`.
-Autosave and autoread stay off unless you enable them.
-For project-bound automation, follow the
-[launcher setup and verification guide](docs/mcp-setup.md#launcher-managed-automation).
-An optional [shell shortcut](docs/mcp-setup.md#optional-copilot---rmaon-shortcut)
-supports `copilot --rma=on`.
+Manual save and read are ready; autosave and autoread remain off.
+
+To enable automation, choose **one** setup:
+
+- **Temporary plugin:** follow the [launcher setup](docs/mcp-setup.md#launcher-managed-automation).
+  Start each automated session with the launcher or its optional
+  [`copilot --rma=on` shortcut](docs/mcp-setup.md#optional-copilot---rmaon-shortcut).
+- **Persistent project setup:** follow the [MCP setup](docs/mcp-setup.md#persistent-project-setup)
+  to start ordinary `copilot` sessions with project registrations instead.
+
+These approaches conflict; switching to the launcher requires the documented
+migration. Both are optional.
 
 | Prompt                                         | Result                                                  |
 | ---------------------------------------------- | ------------------------------------------------------- |

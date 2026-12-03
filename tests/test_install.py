@@ -234,7 +234,16 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(checksum, hashlib.sha256(archive_path.read_bytes()).hexdigest())
         extracted = self.skills.parent / "download"
         with zipfile.ZipFile(archive_path) as archive:
-            self.assertEqual(len(archive.namelist()), len(installer.PAYLOAD) + 3)
+            for guide in ("installation", "usage", "automation", "mcp-setup", "maintainers"):
+                name = f"docs/{guide}.md"
+                self.assertEqual(
+                    archive.read(f"remind-me-again/{name}"),
+                    (ROOT / name).read_bytes(),
+                )
+            self.assertEqual(
+                archive.read("remind-me-again/RELEASE_FLOW.md"),
+                (ROOT / "RELEASE_FLOW.md").read_bytes(),
+            )
             archive.extractall(extracted)
         command = [
             sys.executable, "-B", str(extracted / "remind-me-again/install.py"),

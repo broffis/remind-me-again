@@ -72,6 +72,5 @@ authentication/network errors stop the workflow. A retry skips an existing
 version rather than verifying its contents, so do not publish different code
 under the same version manually.
 
-The workflows and local tests have not been exercised on GitHub yet. Adding
-these files locally does not configure the App, npm publisher, environment, or
-branch protection, and does not publish anything.
+Workflow files alone do not configure the App, npm publisher, environment, or
+branch protection, and running local tests does not publish anything.

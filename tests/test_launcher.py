@@ -169,6 +169,43 @@ class LauncherTests(unittest.TestCase):
 class ShellWrapperTests(unittest.TestCase):
     setUp = test_autosave.AutosaveTests.setUp
 
+    def test_documented_fresh_launcher_setup(self):
+        root = Path(__file__).resolve().parents[1]
+        installed = install.install(root, self.home / ".copilot/skills")
+        scripts = installed / "scripts"
+        env = dict(os.environ, HOME=str(self.home))
+
+        def helper(name, *args):
+            return subprocess.run(
+                [sys.executable, "-B", str(scripts / name), *args],
+                cwd=self.cwd, env=env, capture_output=True, text=True, check=True,
+            )
+
+        helper("autosave.py", "status", "--cwd", str(self.cwd))
+        for feature in ("autosave", "autoread"):
+            helper(
+                "autosave.py", "configure", "--cwd", str(self.cwd),
+                "--feature", feature, "--scope", "repo", "--mode", "on",
+            )
+        helper("autosave.py", "configure-transport", "--cwd", str(self.cwd), "--mode", "mcp")
+        settings = self.repo / ".github/session-info.json"
+        original = settings.read_bytes()
+        hook = self.repo / ".github/hooks/session-info.json"
+        helper("setup_mcp.py", "--migrate-launcher", "--cwd", str(self.cwd), "--dry-run")
+        self.assertTrue(hook.exists())
+        helper("setup_mcp.py", "--migrate-launcher", "--cwd", str(self.cwd))
+        self.assertFalse(hook.exists())
+        self.assertEqual(settings.read_bytes(), original)
+
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir()
+        executable = bin_dir / "copilot"
+        executable.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
+        executable.chmod(0o755)
+        env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+        result = helper("launcher.py")
+        self.assertIn("--plugin-dir", result.stdout)
+
     def test_wrapper_routes_only_the_first_flag_and_preserves_arguments(self):
         root = Path(__file__).resolve().parents[1]
         installed = install.install(root, self.home / ".copilot/skills")

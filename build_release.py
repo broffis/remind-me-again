@@ -14,7 +14,11 @@ def build(version, output_directory):
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Version must use vMAJOR.MINOR.PATCH.")
     root = Path(__file__).resolve().parent
-    filenames = ["install.py", "README.md", "LICENSE"]
+    filenames = [
+        "install.py", "README.md", "LICENSE", "RELEASE_FLOW.md",
+        "docs/installation.md", "docs/usage.md", "docs/automation.md",
+        "docs/mcp-setup.md", "docs/maintainers.md",
+    ]
     filenames.extend(f"remind-me-again/{filename}" for filename in PAYLOAD)
     for filename in filenames:
         if not (root / filename).is_file():
