@@ -25,8 +25,10 @@ def digest(content):
     return hashlib.sha256(content).hexdigest()
 
 
-def read_metadata(content, path):
+def read_metadata(content, path, validated_sources=None):
     """Decode the persisted consumption checkpoints and related sessions."""
+    if validated_sources is None:
+        validated_sources = set()
     first = content.split("\n", 1)[0]
     if not first.startswith(PREFIX) or not first.endswith(SUFFIX):
         raise ValueError(f"Missing rollup tracking metadata: {path}")
@@ -35,9 +37,12 @@ def read_metadata(content, path):
         if metadata["version"] not in (1, 2) or BODY_MARKER not in content:
             raise ValueError("Unsupported format")
         for filename, checkpoint in metadata["sources"].items():
-            validate_date(Path(filename).stem)
-            if filename != f"{Path(filename).stem}.md":
-                raise ValueError("Invalid source filename")
+            if filename not in validated_sources:
+                stem = Path(filename).stem
+                validate_date(stem)
+                if filename != f"{stem}.md":
+                    raise ValueError("Invalid source filename")
+                validated_sources.add(filename)
             if "blocks" in checkpoint:
                 if metadata["version"] != 2 or not all(
                     re.fullmatch(r"[0-9a-f]{64}", item)
@@ -63,6 +68,8 @@ def read_rollup_history(rollup_directory, rollup_date):
     rollups = {}
     sessions = set()
     existing_summary = ""
+    # Each rollup repeats prior sources; validate each filename once per scan.
+    validated_sources = set()
     for path in sorted(rollup_directory.glob("*.md")):
         validate_date(path.stem)
         if path.is_symlink():
@@ -70,7 +77,7 @@ def read_rollup_history(rollup_directory, rollup_date):
         if path.stem > rollup_date:
             raise ValueError("Rollup date cannot precede an existing rollup.")
         content = path.read_text(encoding="utf-8")
-        metadata = read_metadata(content, path)
+        metadata = read_metadata(content, path, validated_sources)
         rollups[path.name] = digest(content.encode("utf-8"))
         # Rollups are read oldest first, so later coverage of a file supersedes earlier.
         sources.update(metadata["sources"])
