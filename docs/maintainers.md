@@ -58,10 +58,12 @@ shasum -a 256 -c remind-me-again-v0.1.0.zip.sha256
 
 ## Building the npm package
 
-The npm entry point in `bin/remind-me-again.cjs` calls `install.py` with
-argument arrays (no shell interpolation). The package has no npm runtime
-dependencies or install lifecycle scripts. `package.json` explicitly includes
-the skill, helpers, and user guides while excluding tests and local artifacts.
+The npm entry point in `bin/remind-me-again.cjs` forwards actions to Python
+using argument arrays, without shell interpolation. Install, update, and
+uninstall use `install.py`; setup and migration use `setup_mcp.py`; launch uses
+`launcher.py`; and settings uses `autosave.py`. The package has no npm runtime
+dependencies or install lifecycle scripts. `package.json` includes the skill,
+helpers, and user guides, but excludes tests and local artifacts.
 
 ```sh
 npm test

@@ -52,8 +52,8 @@ date before resuming it, as described in [automation.md](automation.md).
 
 The skill is installed once for the current user and is available across
 projects. No `--global` flag is needed or accepted for `install` or `update`.
-The `--global` flag is only an uninstall option for cleaning up global
-automation setup; it does not control where the skill is installed.
+The `--global` flag applies to uninstall and launcher migration when cleaning
+up global automation setup; it does not control where the skill is installed.
 
 ## Install from a ZIP
 
