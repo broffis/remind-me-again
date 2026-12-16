@@ -10,11 +10,13 @@ import os
 from pathlib import Path
 import shlex
 import sys
-import tempfile
 from uuid import UUID
 
 from save_summary import save_summary
-from storage import prepare_storage, project_directory, repository, require_project, validate_date
+from storage import (
+    atomic_text_writer, prepare_storage, project_directory, repository, require_project,
+    validate_date,
+)
 
 
 EVENTS = ("sessionStart", "userPromptSubmitted", "agentStop", "sessionEnd")
@@ -41,21 +43,9 @@ def write_json(path, value):
     """Atomically replace settings or state without leaving a partial JSON file."""
     regular_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=path.parent, prefix=".session-info-",
-            delete=False,
-        ) as output:
-            temporary = Path(output.name)
-            json.dump(value, output, indent=2)
-            output.write("\n")
-            output.flush()
-            os.fsync(output.fileno())
-        os.replace(temporary, path)
-    finally:
-        if temporary is not None and temporary.exists():
-            temporary.unlink()
+    with atomic_text_writer(path, ".session-info-") as output:
+        json.dump(value, output, indent=2)
+        output.write("\n")
 
 
 def copilot_home():

@@ -1,11 +1,13 @@
 """Shared validation and location selection for session storage."""
 
+from contextlib import contextmanager
 from datetime import date
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 
 UUID_PATTERN = (
@@ -15,6 +17,27 @@ SESSION_HEADER = re.compile(rf"^## Session ({UUID_PATTERN})$", re.MULTILINE)
 BLOCK_SEPARATOR = "\n\n---\n\n"
 # A separator only counts when the next block starts with a session header.
 _BLOCK_SPLIT = re.compile(rf"\n\n---\n\n(?=## Session {UUID_PATTERN}\n)")
+
+
+@contextmanager
+def atomic_text_writer(destination, prefix, mode=None):
+    """Write beside the destination and replace it only after flushing successfully."""
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=destination.parent,
+            prefix=prefix, delete=False,
+        ) as output:
+            temporary_path = Path(output.name)
+            yield output
+            output.flush()
+            os.fsync(output.fileno())
+        if mode is not None:
+            os.chmod(temporary_path, mode)
+        os.replace(temporary_path, destination)
+    finally:
+        if temporary_path is not None and temporary_path.exists():
+            temporary_path.unlink()
 
 
 def repository(cwd):

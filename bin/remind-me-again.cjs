@@ -35,14 +35,10 @@ function main(args) {
   const launch = action === 'launch';
   const settings = action === 'settings';
   const validAction = ['install', 'update', 'uninstall', 'setup-mcp', 'migrate-launcher', 'launch', 'settings'].includes(action);
-  let validOptions = options.length === 0 || (
-    options.length === 2 && options[0] === '--skills-dir'
-    && options[1].length > 0 && !options[1].startsWith('-')
-  );
+  let validOptions = true;
   let skillsDirectory = path.join(require('node:os').homedir(), '.copilot', 'skills');
-  const setupOptions = [];
+  const forwardedOptions = [];
   if (launch) {
-    validOptions = true;
     let index = 0;
     if (options[index] === '--skills-dir') {
       if (!options[index + 1] || options[index + 1].startsWith('-')) {
@@ -53,28 +49,35 @@ function main(args) {
       }
     }
     if (options[index] === '--') index++;
-    setupOptions.push(...options.slice(index));
+    forwardedOptions.push(...options.slice(index));
   } else {
-    validOptions = true;
+    let flags = [];
+    let valueOptions = ['--skills-dir'];
+    if (setup) {
+      flags = ['--approve', '--dry-run'];
+    } else if (action === 'uninstall' || migration) {
+      flags = ['--global', '--dry-run'];
+    }
+    if (settings) {
+      valueOptions = ['--cwd'];
+    } else if (setup || migration || action === 'uninstall') {
+      valueOptions = ['--cwd', '--skills-dir'];
+    }
     const seen = new Set();
     for (let i = 0; i < options.length; i++) {
       const option = options[i];
       if (seen.has(option)) { validOptions = false; break; }
       seen.add(option);
-      const flags = setup ? ['--approve', '--dry-run']
-        : action === 'uninstall' || migration ? ['--global', '--dry-run'] : [];
       if (flags.includes(option)) {
-        setupOptions.push(option);
-      } else if ((settings ? ['--cwd']
-        : setup || migration || action === 'uninstall' ? ['--cwd', '--skills-dir']
-          : ['--skills-dir']).includes(option)
-        && options[i + 1] && !options[i + 1].startsWith('-')) {
+        forwardedOptions.push(option);
+      } else if (valueOptions.includes(option) && options[i + 1]
+        && !options[i + 1].startsWith('-')) {
         const value = options[++i];
         if (option === '--skills-dir') {
           skillsDirectory = path.resolve(value);
-          if (!setup && !migration) setupOptions.push(option, value);
+          if (!setup && !migration) forwardedOptions.push(option, value);
         }
-        else setupOptions.push(option, value);
+        else forwardedOptions.push(option, value);
       } else { validOptions = false; break; }
     }
   }
@@ -105,7 +108,7 @@ function main(args) {
   } else if (!setup && !launch && action !== 'install') {
     pythonArgs.push(`--${action}`);
   }
-  pythonArgs.push(...setupOptions);
+  pythonArgs.push(...forwardedOptions);
   const result = spawnSync('python3', pythonArgs, { stdio: 'inherit' });
   if (result.error) {
     const message = result.error.code === 'ENOENT'

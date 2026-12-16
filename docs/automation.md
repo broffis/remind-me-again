@@ -93,9 +93,7 @@ the files outside the agent before requesting retrieval.
 
 ## Autosave
 
-```sh
-python3 "$AUTOSAVE" configure --scope repo --mode on     # or --scope global
-```
+Use the [settings commands above](#settings-and-precedence) to enable autosave.
 
 **Repo setup** writes `.github/hooks/session-info.json` and
 `.github/session-info.json` at the Git root. The hook contains absolute paths
