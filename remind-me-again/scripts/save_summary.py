@@ -4,16 +4,14 @@ import argparse
 from datetime import datetime
 import fcntl
 import os
-from pathlib import Path
 import re
 import stat
 import sys
-import tempfile
 from uuid import UUID
 
 from storage import (
-    BLOCK_SEPARATOR, block_session_id, prepare_storage, project_directory, split_blocks,
-    validate_date,
+    BLOCK_SEPARATOR, atomic_text_writer, block_session_id, prepare_storage,
+    project_directory, split_blocks, validate_date,
 )
 
 
@@ -82,21 +80,8 @@ def replace_file(destination, content, keep_mode):
         umask = os.umask(0)
         os.umask(umask)
         mode = 0o666 & ~umask
-    temporary_path = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=destination.parent,
-            prefix=".raw-", delete=False,
-        ) as output:
-            temporary_path = Path(output.name)
-            output.write(content)
-            output.flush()
-            os.fsync(output.fileno())
-        os.chmod(temporary_path, mode)
-        os.replace(temporary_path, destination)
-    finally:
-        if temporary_path is not None and temporary_path.exists():
-            temporary_path.unlink()
+    with atomic_text_writer(destination, ".raw-", mode) as output:
+        output.write(content)
 
 
 def main():

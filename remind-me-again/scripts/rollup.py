@@ -5,16 +5,14 @@ from datetime import date
 import fcntl
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import sys
-import tempfile
 from uuid import UUID
 
 from storage import (
-    BLOCK_SEPARATOR, SESSION_HEADER, prepare_storage, project_directory, split_blocks,
-    validate_date,
+    BLOCK_SEPARATOR, SESSION_HEADER, atomic_text_writer, prepare_storage,
+    project_directory, split_blocks, validate_date,
 )
 
 
@@ -176,23 +174,8 @@ def render_rollup(plan, summary):
 
 def replace_rollup(destination, content):
     """Replace the full Markdown and its tracking metadata in one atomic write."""
-    temporary_path = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=destination.parent,
-            prefix=".rollup-",
-            delete=False,
-        ) as output:
-            temporary_path = Path(output.name)
-            output.write(content)
-            output.flush()
-            os.fsync(output.fileno())
-        os.replace(temporary_path, destination)
-    finally:
-        if temporary_path is not None and temporary_path.exists():
-            temporary_path.unlink()
+    with atomic_text_writer(destination, ".rollup-") as output:
+        output.write(content)
 
 
 def save(plan, summary):

@@ -43,6 +43,28 @@ def existing_object(path):
     return read_json(path) if path.exists() else {}
 
 
+def project_approvals(permissions, cwd, create=False):
+    """Find and validate project approvals, creating their containers only for setup."""
+    locations = (
+        permissions.setdefault("locations", {}) if create else permissions.get("locations", {})
+    )
+    if not isinstance(locations, dict):
+        raise ValueError("Permission locations must be an object.")
+    project = permission_location(cwd)
+    location = locations.setdefault(project, {}) if create else locations.get(project, {})
+    if not isinstance(location, dict):
+        raise ValueError("Saved permission location must be an object.")
+    approvals = (
+        location.setdefault("tool_approvals", []) if create
+        else location.get("tool_approvals", [])
+    )
+    if not isinstance(approvals, list) or any(
+        not isinstance(approval, dict) for approval in approvals
+    ):
+        raise ValueError("Saved tool approvals must be an array of objects.")
+    return location, approvals
+
+
 def plan_setup(cwd, approve=False):
     cwd = Path(cwd).expanduser().resolve(strict=True)
     project_directory(cwd)
@@ -89,23 +111,10 @@ def plan_setup(cwd, approve=False):
                 "using --approve, or approve the MCP tool interactively."
             )
         permissions = existing_object(permissions_path)
-        locations = permissions.setdefault("locations", {})
-        if not isinstance(locations, dict):
-            raise ValueError("Permission locations must be an object.")
-        location = locations.setdefault(permission_location(cwd), {})
-        if not isinstance(location, dict):
-            raise ValueError("Saved permission location must be an object.")
-        approvals = location.setdefault("tool_approvals", [])
-        if not isinstance(approvals, list) or any(
-            not isinstance(approval, dict) for approval in approvals
-        ):
-            raise ValueError("Saved tool approvals must be an array of objects.")
-        if APPROVAL not in approvals:
-            approvals.append(dict(APPROVAL))
-        if CONTEXT_APPROVAL not in approvals:
-            approvals.append(dict(CONTEXT_APPROVAL))
-        if SETTINGS_APPROVAL not in approvals:
-            approvals.append(dict(SETTINGS_APPROVAL))
+        _, approvals = project_approvals(permissions, cwd, create=True)
+        for approval in (APPROVAL, CONTEXT_APPROVAL, SETTINGS_APPROVAL):
+            if approval not in approvals:
+                approvals.append(dict(approval))
         writes.append((permissions_path, permissions))
     return writes
 
@@ -251,17 +260,7 @@ def plan_removal(cwd, installation, global_cleanup=False, launcher_migration=Fal
         if not permissions_path.exists() and permissions_path.with_suffix("").exists():
             raise ValueError("Legacy permissions-config exists; migrate it in Copilot first.")
         permissions = existing_object(permissions_path)
-        locations = permissions.get("locations", {})
-        if not isinstance(locations, dict):
-            raise ValueError("Permission locations must be an object.")
-        location = locations.get(permission_location(cwd), {})
-        if not isinstance(location, dict):
-            raise ValueError("Saved permission location must be an object.")
-        approvals = location.get("tool_approvals", [])
-        if not isinstance(approvals, list) or any(
-            not isinstance(approval, dict) for approval in approvals
-        ):
-            raise ValueError("Saved tool approvals must be an array of objects.")
+        location, approvals = project_approvals(permissions, cwd)
         remaining = [
             approval for approval in approvals
             if approval not in (APPROVAL, CONTEXT_APPROVAL, SETTINGS_APPROVAL)
